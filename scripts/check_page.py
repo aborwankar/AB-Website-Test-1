@@ -72,6 +72,13 @@ with sync_playwright() as p:
                 print(f"  --- non-Rank-Math JSON-LD at {m.start()} ---")
                 print("  BEFORE: " + " ".join(html[max(0, m.start()-500):m.start()].split()))
                 print("  START: " + " ".join(html[m.start():m.start()+400].split()))
+            heads = page.eval_on_selector_all("h1,h2,h3,h4,h5,h6", """els => els.map(e => {
+                const w = e.closest('[data-id]');
+                const r = e.getBoundingClientRect();
+                return e.tagName + ' [' + (w ? w.dataset.id : '-') + ']' + (r.width ? '' : ' (hidden)') + ' ' + e.textContent.trim().slice(0, 60); })""")
+            print("  headings in order:")
+            for h in heads:
+                print("    " + h)
             print("  twitter:card tags:", page.eval_on_selector_all('meta[name="twitter:card"]', "els => els.map(e => e.content)"))
         if label == "COPY":
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
