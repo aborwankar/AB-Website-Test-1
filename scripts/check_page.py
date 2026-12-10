@@ -51,6 +51,11 @@ with sync_playwright() as p:
         print(f"  elementor scripts loaded ({len(el)}):")
         for s in el[:40]:
             print("    " + s)
+        if label == "LIVE":
+            for i, block in enumerate(page.eval_on_selector_all('script[type="application/ld+json"]', "els => els.map(e => e.textContent)")):
+                print(f"  --- JSON-LD block {i+1} ---")
+                print("  " + " ".join(block.split())[:6000])
+            print("  twitter:card tags:", page.eval_on_selector_all('meta[name="twitter:card"]', "els => els.map(e => e.content)"))
         if label == "COPY":
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
                 r = page.request.get(base + extra)
