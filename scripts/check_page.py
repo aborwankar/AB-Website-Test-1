@@ -55,6 +55,16 @@ with sync_playwright() as p:
             for i, block in enumerate(page.eval_on_selector_all('script[type="application/ld+json"]', "els => els.map(e => e.textContent)")):
                 print(f"  --- JSON-LD block {i+1} ---")
                 print("  " + " ".join(block.split())[:6000])
+            html = page.content()
+            for needle in ("Aam Aadmi", "Ankur-Borwankar-profile-pic-4"):
+                at = html.find(needle)
+                while at != -1:
+                    start = html.rfind("<script", 0, at)
+                    print(f"  --- context before '{needle}' at {at} ---")
+                    print("  " + " ".join(html[max(0, start-700):start+120].split()))
+                    at = html.find(needle, at + 1)
+                    if needle == "Ankur-Borwankar-profile-pic-4":
+                        break
             print("  twitter:card tags:", page.eval_on_selector_all('meta[name="twitter:card"]', "els => els.map(e => e.content)"))
         if label == "COPY":
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
