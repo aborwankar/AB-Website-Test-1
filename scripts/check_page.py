@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""
+Compare a page on the live WordPress site with the same page on the static copy:
+drop caps rendered, failed requests and console errors. Used by check.yml.
+Usage: python3 scripts/check_page.py https://live.example /path/ https://copy.pages.dev
+"""
+import sys
+from playwright.sync_api import sync_playwright
+
+live, path, copy = sys.argv[1].rstrip("/"), sys.argv[2], sys.argv[3].rstrip("/")
+
+PROBE = """() => ({
+  dropCapWidgets: document.querySelectorAll('.elementor-drop-cap-yes').length,
+  dropCapsRendered: document.querySelectorAll('.elementor-drop-cap').length,
+  elementorFrontend: typeof window.elementorFrontend !== 'undefined',
+  elementorReady: !!(window.elementorFrontend && window.elementorFrontend.elementsHandler),
+})"""
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    for label, base in (("LIVE", live), ("COPY", copy)):
+        page = browser.new_page(viewport={"width": 1366, "height": 900})
+        failed, errors, scripts = [], [], []
+        page.on("response", lambda r: failed.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+        page.on("requestfailed", lambda r: failed.append(f"FAILED {r.url} ({r.failure})"))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(f"PAGE ERROR: {e}"))
+        page.on("request", lambda r: scripts.append(r.url) if r.resource_type == "script" else None)
+        url = base + path
+        page.goto(url, wait_until="networkidle", timeout=90000)
+        page.mouse.wheel(0, 4000)            # trigger lazy handlers
+        page.wait_for_timeout(4000)
+        info = page.evaluate(PROBE)
+        print(f"===== {label}: {url}")
+        for k, v in info.items():
+            print(f"  {k}: {v}")
+        print(f"  failed requests ({len(failed)}):")
+        for f in failed[:40]:
+            print("    " + f)
+        print(f"  console errors ({len(errors)}):")
+        for e in errors[:20]:
+            print("    " + e[:300])
+        el = [s for s in scripts if "/elementor/" in s]
+        print(f"  elementor scripts loaded ({len(el)}):")
+        for s in el[:40]:
+            print("    " + s)
+        page.close()
+    browser.close()
