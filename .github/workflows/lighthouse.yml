@@ -44,5 +44,5 @@ jobs:
             const x=a[ref.id]; if(!x||x.score===null||x.score>=0.9||ref.weight===0&&cid!=="performance") continue;
             if(x.scoreDisplayMode==="informative"||x.scoreDisplayMode==="notApplicable"||x.scoreDisplayMode==="manual") continue;
             console.log(`  [${cid}] ${x.id}: ${x.title} ${x.displayValue||""}`);
-            (x.details?.items||[]).slice(0,4).forEach(it=>console.log("      - "+(it.url||it.node?.snippet||it.source?.url||it.label||JSON.stringify(it).slice(0,140))));
+            (Array.isArray(x.details?.items)?x.details.items:[]).slice(0,4).forEach(it=>console.log("      - "+(it.url||it.node?.snippet||it.source?.url||it.label||JSON.stringify(it).slice(0,140))));
           }'
