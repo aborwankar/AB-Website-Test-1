@@ -170,8 +170,8 @@ class Exporter:
             for name, _, val in ATTR_RE.findall(text):
                 name = name.lower()
                 val = val.strip()
-                if not val:
-                    continue
+                if not val or name.startswith("data-od-") or val.startswith("/HTML/"):
+                    continue                                      # Performance Lab page-structure labels
                 if name.endswith("srcset"):                       # srcset, data-srcset
                     for part in val.split(","):
                         bits = part.strip().split()
