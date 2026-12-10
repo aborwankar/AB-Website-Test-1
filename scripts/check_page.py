@@ -65,6 +65,13 @@ with sync_playwright() as p:
                     at = html.find(needle, at + 1)
                     if needle == "Ankur-Borwankar-profile-pic-4":
                         break
+            import re as _re
+            for m in _re.finditer(r'<script[^>]*application/ld\+json[^>]*>', html):
+                if "rank-math" in m.group(0):
+                    continue
+                print(f"  --- non-Rank-Math JSON-LD at {m.start()} ---")
+                print("  BEFORE: " + " ".join(html[max(0, m.start()-500):m.start()].split()))
+                print("  START: " + " ".join(html[m.start():m.start()+400].split()))
             print("  twitter:card tags:", page.eval_on_selector_all('meta[name="twitter:card"]', "els => els.map(e => e.content)"))
         if label == "COPY":
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
