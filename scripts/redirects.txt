@@ -1,0 +1,3 @@
+# Redirects for the static site, one per line:  /old-path/  /new-path/  301
+# Copied from Rank Math -> Redirections. Cloudflare Pages reads these from _redirects.
+# Wildcards: /old-folder/*  /new-folder/:splat  301

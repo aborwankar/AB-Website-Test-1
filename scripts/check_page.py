@@ -14,6 +14,13 @@ PROBE = """() => ({
   dropCapsRendered: document.querySelectorAll('.elementor-drop-cap').length,
   elementorFrontend: typeof window.elementorFrontend !== 'undefined',
   elementorReady: !!(window.elementorFrontend && window.elementorFrontend.elementsHandler),
+  title: document.title,
+  canonical: (document.querySelector('link[rel=canonical]')||{}).href || null,
+  metaRobots: (document.querySelector('meta[name=robots]')||{}).content || null,
+  metaDescription: ((document.querySelector('meta[name=description]')||{}).content || '').slice(0, 80),
+  schemaTypes: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => {
+    try { const j = JSON.parse(s.textContent); const g = j['@graph'] || [j];
+          return g.map(x => x['@type']).flat().join(','); } catch (e) { return 'unparseable'; } }),
 })"""
 
 with sync_playwright() as p:
@@ -44,5 +51,9 @@ with sync_playwright() as p:
         print(f"  elementor scripts loaded ({len(el)}):")
         for s in el[:40]:
             print("    " + s)
+        if label == "COPY":
+            for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
+                r = page.request.get(base + extra)
+                print(f"  {extra}: {r.status} {r.headers.get('content-type','')}")
         page.close()
     browser.close()

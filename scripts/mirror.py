@@ -403,7 +403,19 @@ class Exporter:
                 f.write(text)
 
     def write_extras(self):
-        lines = [f"{a} {b} 301" for a, b in sorted(self.redirects.items()) if a != b]
+        lines = []
+        # Hand-kept redirects (e.g. copied from Rank Math) come first so they win.
+        manual = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redirects.txt")
+        if os.path.exists(manual):
+            with open(manual, encoding="utf-8") as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if ln and not ln.startswith("#"):
+                        lines.append(ln)
+            log(f"Redirects from scripts/redirects.txt: {len(lines)}")
+        taken = {ln.split()[0] for ln in lines}
+        lines += [f"{a} {b} 301" for a, b in sorted(self.redirects.items())
+                  if a != b and a not in taken]
         if lines:
             with open(os.path.join(self.out, "_redirects"), "w", encoding="utf-8") as f:
                 f.write("\n".join(lines[:2000]) + "\n")
