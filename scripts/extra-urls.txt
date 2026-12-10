@@ -1,0 +1,5 @@
+# Extra pages or files the exporter should always fetch, one per line.
+# Use this for anything the crawler can't discover by itself
+# (for example a file that only JavaScript requests, found as a 404 in testing).
+# Paths are relative to the site, e.g.:
+# /wp-content/plugins/elementor/assets/js/some-chunk.bundle.min.js

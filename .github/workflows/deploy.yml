@@ -1,0 +1,59 @@
+name: Export WordPress to Cloudflare Pages
+
+on:
+  # "Run workflow" button in the GitHub Actions tab
+  workflow_dispatch:
+  # Triggered by WordPress when you publish or update content
+  repository_dispatch:
+    types: [wordpress_publish]
+
+# If several publishes arrive close together, only the newest export runs
+concurrency:
+  group: static-export
+  cancel-in-progress: true
+
+jobs:
+  export-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Set these under Settings -> Secrets and variables -> Actions -> Variables
+      SOURCE_URL: ${{ vars.SOURCE_URL || 'https://ankurborwankar.com' }}
+      TARGET_BASE: ${{ vars.TARGET_BASE }}            # empty = root-relative links (test mode)
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'ankurborwankar' }}
+      NOINDEX: ${{ vars.NOINDEX || 'true' }}          # 'false' once this is your real site
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Export the WordPress site to static files
+        run: python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site --noindex "$NOINDEX"
+
+      - name: Keep the export report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-report
+          path: site/.export-failures.txt
+          if-no-files-found: ignore
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Create the Pages project if it does not exist yet
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch=main || true
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          rm -f site/.export-failures.txt
+          npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true
