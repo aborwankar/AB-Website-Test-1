@@ -69,7 +69,8 @@ def log(*a):
 
 
 class Exporter:
-    def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25):
+    def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
+                 plugin_zip_base="https://downloads.wordpress.org/plugin/"):
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
         if p.scheme not in ("http", "https") or not p.netloc:
@@ -91,6 +92,8 @@ class Exporter:
         self.deadline = time.time() + max_minutes * 60
         self.out_of_time = False
         self.reason_examples = {}  # reason -> first few URLs
+        self.plugin_versions = {}  # plugin slug -> {versions seen in ?ver=}
+        self.plugin_zip_base = plugin_zip_base.rstrip("/") + "/"
 
     # ---------- URL helpers ----------
 
@@ -121,6 +124,11 @@ class Exporter:
             return None
         query = p.query
         if ext in ASSET_EXT:
+            m = re.match(r"/wp-content/plugins/([\w.-]+)/", path)
+            if m and query:
+                ver = urllib.parse.parse_qs(query).get("ver", [""])[0]
+                if re.fullmatch(r"[\w.+-]{1,40}", ver or ""):
+                    self.plugin_versions.setdefault(m.group(1), set()).add(ver)
             query = ""                       # ?ver=1.2 -> same file
         elif query:
             return None                      # ?s=, ?p=, ?replytocom= ... skip
@@ -327,9 +335,53 @@ class Exporter:
                     nxt = nxt[: max(0, MAX_FILES - len(self.saved))]
                 frontier = nxt
 
+        self.add_plugin_chunks()
         self.write_404()
         self.write_extras()
         self.report()
+
+    def add_plugin_chunks(self):
+        """
+        Page builders like Elementor load some scripts only when a page needs them
+        (e.g. the drop-cap handler), so the crawler never sees those files. Fetch the
+        official copy of each plugin at the same version from WordPress.org and add
+        its on-demand script chunks. Premium plugins aren't on WordPress.org and are skipped.
+        """
+        import io
+        import zipfile
+        chunk_re = re.compile(r"\.(?:bundle|chunk)(?:\.min)?\.js$")
+        for slug, versions in sorted(self.plugin_versions.items()):
+            plugin_dir = os.path.join(self.out, "wp-content", "plugins", slug)
+            if not os.path.isdir(plugin_dir):
+                continue
+            added = 0
+            for ver in sorted(versions, reverse=True):
+                status, _, body, _ = self.fetch(f"{self.plugin_zip_base}{slug}.{ver}.zip")
+                if status != 200 or not body.startswith(b"PK"):
+                    continue
+                try:
+                    zf = zipfile.ZipFile(io.BytesIO(body))
+                except zipfile.BadZipFile:
+                    continue
+                for name in zf.namelist():
+                    if not name.startswith(slug + "/") or not chunk_re.search(name):
+                        continue
+                    rel = posixpath.normpath(name[len(slug) + 1:])
+                    if rel.startswith("..") or rel.startswith("/"):
+                        continue
+                    dest = os.path.abspath(os.path.join(plugin_dir, rel))
+                    if not dest.startswith(plugin_dir + os.sep) or os.path.exists(dest):
+                        continue
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    data = zf.read(name).decode("utf-8", errors="replace")
+                    with open(dest, "w", encoding="utf-8") as f:
+                        f.write(self.rewrite(data))
+                    self.saved[dest] = f"{slug} {ver} (wordpress.org)"
+                    added += 1
+                log(f"Plugin chunks: {slug} {ver} -> added {added} on-demand script files")
+                break
+            else:
+                log(f"Plugin chunks: {slug} not available on WordPress.org (premium or custom) - skipped")
 
     def write_404(self):
         status, _, body, _ = self.fetch(self.source + "/__static-export-404-check__/")
@@ -374,6 +426,8 @@ def main():
     ap.add_argument("--noindex", default="true", help="true = add X-Robots-Tag: noindex (test deploys)")
     ap.add_argument("--extra", default="scripts/extra-urls.txt", help="File of extra paths/URLs to fetch")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
+    ap.add_argument("--plugin-zip-base", default="https://downloads.wordpress.org/plugin/",
+                    help="Where to download official plugin zips for on-demand script chunks")
     a = ap.parse_args()
 
     extra = []
@@ -381,7 +435,7 @@ def main():
         with open(a.extra, encoding="utf-8") as f:
             extra = [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
 
-    Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes).run()
+    Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes, a.plugin_zip_base).run()
 
 
 if __name__ == "__main__":
