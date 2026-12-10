@@ -1,3 +1,45 @@
 # Redirects for the static site, one per line:  /old-path/  /new-path/  301
 # Copied from Rank Math -> Redirections. Cloudflare Pages reads these from _redirects.
 # Wildcards: /old-folder/*  /new-folder/:splat  301
+/featured-articles/the-tesla-of-india-will-have-two-wheels /featured-articles/the-indian-tesla-will-have-two-wheels/ 301
+/featured-articles/the-tesla-of-india-will-have-two-wheels/ /featured-articles/the-indian-tesla-will-have-two-wheels/ 301
+/featured-articles/marijuana-legalization-tax-how-colorado-spending-cannabis-revenue-india-ankur-borwankar /featured-articles/marijuana-legalization-tax-how-colorado-spending-cannabis-revenue/ 301
+/featured-articles/marijuana-legalization-tax-how-colorado-spending-cannabis-revenue-india-ankur-borwankar/ /featured-articles/marijuana-legalization-tax-how-colorado-spending-cannabis-revenue/ 301
+/featured-articles/what-was-2g-scam-what-did-a-raja-kanimozhi-do-wrong-ankur-borwankar /featured-articles/what-was-2g-scam-what-did-a-raja-kanimozhi-do-wrong/ 301
+/featured-articles/what-was-2g-scam-what-did-a-raja-kanimozhi-do-wrong-ankur-borwankar/ /featured-articles/what-was-2g-scam-what-did-a-raja-kanimozhi-do-wrong/ 301
+/featured-articles/the-bose-soundlink-mini-2-is-a-paragon-of-design /featured-articles/the-bose-soundlink-mini-2-is-a-paragon-of-portable-bluetooth-speaker-design/ 301
+/featured-articles/the-bose-soundlink-mini-2-is-a-paragon-of-design/ /featured-articles/the-bose-soundlink-mini-2-is-a-paragon-of-portable-bluetooth-speaker-design/ 301
+/featured-articles/the-jbl-go-is-total-paisa-vasool /featured-articles/the-jbl-go-portable-bluetooth-speaker-is-total-paisa-vasool-value-for-money/ 301
+/featured-articles/the-jbl-go-is-total-paisa-vasool/ /featured-articles/the-jbl-go-portable-bluetooth-speaker-is-total-paisa-vasool-value-for-money/ 301
+/featured-articles/the-jbl-go-portable-bluetooth-speaker-is-total-paisa-vasool-calue-for-money /featured-articles/the-jbl-go-portable-bluetooth-speaker-is-total-paisa-vasool-value-for-money/ 301
+/featured-articles/the-jbl-go-portable-bluetooth-speaker-is-total-paisa-vasool-calue-for-money/ /featured-articles/the-jbl-go-portable-bluetooth-speaker-is-total-paisa-vasool-value-for-money/ 301
+/about/entrepreneur-corporate-business-trainer /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/entrepreneur-corporate-business-trainer/ /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/default-kit-2/entrepreneur-corporate-business-consultant-trainer /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/default-kit-2/entrepreneur-corporate-business-consultant-trainer/ /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/default-kit-3 /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/default-kit-3/ /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/entrepreneur-business-consultant /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/entrepreneur-business-consultant/ /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/entrepreneur-corporate-business-consultant-trainer /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/entrepreneur-corporate-business-consultant-trainer/ /about/entrepreneur-business-consultant-corporate-trainer/ 301
+/about/keynote-public-speaker /about/motivational-keynote-public-speaker/ 301
+/about/keynote-public-speaker/ /about/motivational-keynote-public-speaker/ 301
+/default-kit-2/keynote-public-speaker /about/motivational-keynote-public-speaker/ 301
+/default-kit-2/keynote-public-speaker/ /about/motivational-keynote-public-speaker/ 301
+/about/default-kit-2 /about/motivational-keynote-public-speaker/ 301
+/about/default-kit-2/ /about/motivational-keynote-public-speaker/ 301
+/about/keynote-speaker /about/motivational-keynote-public-speaker/ 301
+/about/keynote-speaker/ /about/motivational-keynote-public-speaker/ 301
+/photo-image-gallery /photos-images-gallery/ 301
+/photo-image-gallery/ /photos-images-gallery/ 301
+/default-kit-5 /photos-images-gallery/ 301
+/default-kit-5/ /photos-images-gallery/ 301
+/gallery /photos-images-gallery/ 301
+/gallery/ /photos-images-gallery/ 301
+/photos /photos-images-gallery/ 301
+/photos/ /photos-images-gallery/ 301
+/about/author-columnist-journalist-writer-content-communication-strategist /about/author-columnist-writer-journalist/ 301
+/about/author-columnist-journalist-writer-content-communication-strategist/ /about/author-columnist-writer-journalist/ 301
+/articles /featured-articles/ 301
+/articles/ /featured-articles/ 301
