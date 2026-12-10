@@ -1,0 +1,48 @@
+name: PageSpeed (Lighthouse) audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Page to audit"
+        default: "https://dictummedia.com/"
+      device:
+        description: "mobile or desktop"
+        default: "mobile"
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Lighthouse (3 runs, median shown)
+        run: |
+          PRESET=""
+          [ "${{ inputs.device }}" = "desktop" ] && PRESET="--preset=desktop"
+          for i in 1 2 3; do
+            npx --yes lighthouse@12 "${{ inputs.url }}" $PRESET --quiet --output=json \
+              --output-path=lh$i.json --chrome-flags="--headless=new --no-sandbox" || true
+          done
+      - name: Summary
+        run: |
+          node -e '
+          const fs=require("fs");
+          const runs=[1,2,3].map(i=>{try{return JSON.parse(fs.readFileSync(`lh${i}.json`))}catch(e){return null}}).filter(Boolean);
+          if(!runs.length){console.log("No successful runs");process.exit(1)}
+          runs.sort((a,b)=>a.categories.performance.score-b.categories.performance.score);
+          const r=runs[Math.floor(runs.length/2)];
+          console.log("URL:", r.finalDisplayedUrl, "| runs:", runs.map(x=>Math.round(x.categories.performance.score*100)).join(","));
+          for (const c of Object.values(r.categories)) console.log(`${c.title}: ${Math.round(c.score*100)}`);
+          const a=r.audits;
+          for (const k of ["first-contentful-paint","largest-contentful-paint","total-blocking-time","cumulative-layout-shift","speed-index","server-response-time"]) if(a[k]) console.log(`  ${a[k].title}: ${a[k].displayValue||""}`);
+          console.log("\nLCP element:", JSON.stringify(a["largest-contentful-paint-element"]?.details?.items?.[0]?.items?.[0]?.node?.snippet||""));
+          console.log("\nIssues (score < 0.9):");
+          for (const [cid,c] of Object.entries(r.categories)) for (const ref of c.auditRefs) {
+            const x=a[ref.id]; if(!x||x.score===null||x.score>=0.9||ref.weight===0&&cid!=="performance") continue;
+            if(x.scoreDisplayMode==="informative"||x.scoreDisplayMode==="notApplicable"||x.scoreDisplayMode==="manual") continue;
+            console.log(`  [${cid}] ${x.id}: ${x.title} ${x.displayValue||""}`);
+            (x.details?.items||[]).slice(0,4).forEach(it=>console.log("      - "+(it.url||it.node?.snippet||it.source?.url||it.label||JSON.stringify(it).slice(0,140))));
+          }'

@@ -425,9 +425,18 @@ class Exporter:
                  open(os.path.join(self.out, "robots.txt"), "w", encoding="utf-8") as dst:
                 dst.write(src.read())
             log("robots.txt: using scripts/robots.txt")
+        # Browser caching. Theme/plugin/core files keep their ?ver= in links, so a new
+        # version gets a new URL. Elementor's per-page CSS is left on Cloudflare's default.
+        month = "  Cache-Control: public, max-age=2592000\n"
+        rules = ["/wp-content/uploads/*\n" + month,
+                 "/wp-content/plugins/*\n" + month,
+                 "/wp-content/themes/*\n" + month,
+                 "/wp-includes/*\n" + month,
+                 "/wp-content/uploads/elementor/css/*\n  ! Cache-Control\n"]
         if self.noindex:
-            with open(os.path.join(self.out, "_headers"), "w", encoding="utf-8") as f:
-                f.write("/*\n  X-Robots-Tag: noindex\n")
+            rules.insert(0, "/*\n  X-Robots-Tag: noindex\n")
+        with open(os.path.join(self.out, "_headers"), "w", encoding="utf-8") as f:
+            f.write("\n".join(rules))
 
     def report(self):
         log("")
