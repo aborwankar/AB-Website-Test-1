@@ -76,6 +76,14 @@ with sync_playwright() as p:
                 const w = e.closest('[data-id]');
                 const r = e.getBoundingClientRect();
                 return e.tagName + ' [' + (w ? w.dataset.id : '-') + ']' + (r.width ? '' : ' (hidden)') + ' ' + e.textContent.trim().slice(0, 60); })""")
+            bad = page.eval_on_selector_all("img", """els => els.filter(i => i.naturalWidth && i.clientWidth && i.clientHeight &&
+                Math.abs(i.naturalWidth/i.naturalHeight - i.clientWidth/i.clientHeight) > 0.05).map(i => {
+                const w = i.closest('[data-id]'); const cs = getComputedStyle(i);
+                return (w ? w.dataset.id : '-') + ' natural ' + i.naturalWidth + 'x' + i.naturalHeight + ' shown ' + i.clientWidth + 'x' + i.clientHeight +
+                  ' css h=' + cs.height + ' maxh=' + cs.maxHeight + ' fit=' + cs.objectFit + ' attr ' + i.getAttribute('width') + 'x' + i.getAttribute('height') + ' ' + i.currentSrc.split('/').pop(); })""")
+            print("  stretched images:")
+            for b in bad:
+                print("    " + b)
             print("  headings in order:")
             for h in heads:
                 print("    " + h)
