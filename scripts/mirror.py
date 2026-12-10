@@ -349,11 +349,14 @@ class Exporter:
         """
         import io
         import zipfile
-        chunk_re = re.compile(r"\.(?:bundle|chunk)(?:\.min)?\.js$")
+        web_ext = {".js", ".mjs", ".css", ".json", ".woff", ".woff2", ".ttf", ".otf", ".eot",
+                   ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico"}
         for slug, versions in sorted(self.plugin_versions.items()):
             plugin_dir = os.path.join(self.out, "wp-content", "plugins", slug)
             if not os.path.isdir(plugin_dir):
                 continue
+            # Only the plugin folders the site actually uses (e.g. "assets"), never PHP
+            top_dirs = {d for d in os.listdir(plugin_dir) if os.path.isdir(os.path.join(plugin_dir, d))}
             added = 0
             for ver in sorted(versions, reverse=True):
                 status, _, body, _ = self.fetch(f"{self.plugin_zip_base}{slug}.{ver}.zip")
@@ -364,24 +367,33 @@ class Exporter:
                 except zipfile.BadZipFile:
                     continue
                 for name in zf.namelist():
-                    if not name.startswith(slug + "/") or not chunk_re.search(name):
+                    if not name.startswith(slug + "/") or name.endswith("/"):
                         continue
                     rel = posixpath.normpath(name[len(slug) + 1:])
                     if rel.startswith("..") or rel.startswith("/"):
                         continue
+                    if rel.split("/")[0] not in top_dirs:
+                        continue
+                    if posixpath.splitext(rel)[1].lower() not in web_ext:
+                        continue
+                    if len(self.saved) >= MAX_FILES:
+                        log(f"WARNING: file cap {MAX_FILES} reached while adding plugin files")
+                        break
                     dest = os.path.abspath(os.path.join(plugin_dir, rel))
                     if not dest.startswith(plugin_dir + os.sep) or os.path.exists(dest):
                         continue
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
-                    data = zf.read(name).decode("utf-8", errors="replace")
-                    with open(dest, "w", encoding="utf-8") as f:
-                        f.write(self.rewrite(data))
+                    raw = zf.read(name)
+                    if posixpath.splitext(rel)[1].lower() in (".js", ".mjs", ".css", ".json", ".svg"):
+                        raw = self.rewrite(raw.decode("utf-8", errors="replace")).encode("utf-8")
+                    with open(dest, "wb") as f:
+                        f.write(raw)
                     self.saved[dest] = f"{slug} {ver} (wordpress.org)"
                     added += 1
-                log(f"Plugin chunks: {slug} {ver} -> added {added} on-demand script files")
+                log(f"Plugin files: {slug} {ver} -> added {added} on-demand files from {sorted(top_dirs)}")
                 break
             else:
-                log(f"Plugin chunks: {slug} not available on WordPress.org (premium or custom) - skipped")
+                log(f"Plugin files: {slug} not available on WordPress.org (premium or custom) - skipped")
 
     def write_404(self):
         status, _, body, _ = self.fetch(self.source + "/__static-export-404-check__/")
