@@ -15,7 +15,7 @@ concurrency:
 jobs:
   export-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       # Set these under Settings -> Secrets and variables -> Actions -> Variables
       SOURCE_URL: ${{ vars.SOURCE_URL || 'https://ankurborwankar.com' }}
@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
 
       - name: Export the WordPress site to static files
-        run: python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site --noindex "$NOINDEX"
+        run: python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site --noindex "$NOINDEX" --max-minutes 25
 
       - name: Keep the export report
         if: always()

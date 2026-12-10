@@ -27,11 +27,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-USER_AGENT = "WP-Static-Export/1.0 (+GitHub Actions)"
+# Some shared-host firewalls reject user agents that don't start with "Mozilla/5.0"
+USER_AGENT = "Mozilla/5.0 (compatible; WP-Static-Export/1.1; owner-run site export)"
 MAX_FILES = 18000          # Cloudflare Pages free plan allows 20,000
 WORKERS = 4                # gentle on shared hosting
-TIMEOUT = 40
-RETRIES = 2
+TIMEOUT = 20
+RETRIES = 1
+CHUNK = 100                # URLs per progress line / budget check
+BLOCK_CODES = {403, 406, 429, 503, 508}
 
 SKIP_PREFIXES = (
     "/wp-admin", "/wp-login.php", "/xmlrpc.php", "/wp-json",
@@ -62,7 +65,7 @@ def log(*a):
 
 
 class Exporter:
-    def __init__(self, source, target, out, noindex, extra_urls):
+    def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25):
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
         if p.scheme not in ("http", "https") or not p.netloc:
@@ -81,6 +84,9 @@ class Exporter:
         self.failed = []           # (url, reason)
         self.redirects = {}        # path -> path (pages only)
         self.home_ok = False
+        self.deadline = time.time() + max_minutes * 60
+        self.out_of_time = False
+        self.reason_examples = {}  # reason -> first few URLs
 
     # ---------- URL helpers ----------
 
@@ -106,6 +112,9 @@ class Exporter:
         if any(path.startswith(s) for s in SKIP_PREFIXES):
             return None
         ext = posixpath.splitext(path)[1].lower()
+        # Folder addresses inside wp-content / wp-includes are not files or pages
+        if path.startswith(("/wp-content/", "/wp-includes/")) and not ext:
+            return None
         query = p.query
         if ext in ASSET_EXT:
             query = ""                       # ?ver=1.2 -> same file
@@ -262,19 +271,45 @@ class Exporter:
                 frontier.append(u)
 
         round_no = 0
+        failures_path = os.path.join(self.out, ".export-failures.txt")
+        open(failures_path, "w").close()
         with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            while frontier:
+            while frontier and not self.out_of_time:
                 round_no += 1
-                log(f"Round {round_no}: fetching {len(frontier)} URLs ({len(self.saved)} saved so far)")
+                # Pages first: they reveal the most new links
+                frontier.sort(key=lambda u: 0 if not posixpath.splitext(urllib.parse.urlsplit(u).path)[1] else 1)
+                log(f"Round {round_no}: {len(frontier)} URLs to fetch ({len(self.saved)} saved so far)")
                 nxt = []
-                for url, links, err in pool.map(self.process, frontier):
-                    if err:
-                        self.failed.append((url, err))
-                        continue
-                    for l in links:
-                        if l not in self.seen:
-                            self.seen.add(l)
-                            nxt.append(l)
+                for start in range(0, len(frontier), CHUNK):
+                    if time.time() > self.deadline:
+                        self.out_of_time = True
+                        log("Time budget reached: stopping the crawl and deploying what was exported.")
+                        break
+                    chunk = frontier[start:start + CHUNK]
+                    t0 = time.time()
+                    ok, reasons = 0, {}
+                    for url, links, err in pool.map(self.process, chunk):
+                        if err:
+                            self.failed.append((url, err))
+                            reasons[err] = reasons.get(err, 0) + 1
+                            ex = self.reason_examples.setdefault(err, [])
+                            if len(ex) < 3:
+                                ex.append(url)
+                            with open(failures_path, "a", encoding="utf-8") as f:
+                                f.write(f"{err}\t{url}\n")
+                            continue
+                        ok += 1
+                        for l in links:
+                            if l not in self.seen:
+                                self.seen.add(l)
+                                nxt.append(l)
+                    summary = ", ".join(f"{k}: {v}" for k, v in sorted(reasons.items(), key=lambda kv: -kv[1])[:4])
+                    log(f"  {start + len(chunk)}/{len(frontier)}  ok {ok}, failed {len(chunk) - ok}"
+                        f"{' (' + summary + ')' if summary else ''}  [{time.time() - t0:.0f}s]")
+                    blocked = sum(v for k, v in reasons.items() if k.startswith("HTTP ") and int(k[5:]) in BLOCK_CODES)
+                    if blocked > len(chunk) / 3:
+                        log("  The server seems to be refusing requests; pausing 45s before continuing.")
+                        time.sleep(45)
                 if len(self.saved) + len(nxt) > MAX_FILES:
                     log(f"WARNING: file cap {MAX_FILES} reached; stopping crawl")
                     nxt = nxt[: max(0, MAX_FILES - len(self.saved))]
@@ -308,8 +343,13 @@ class Exporter:
         with open(os.path.join(self.out, ".export-failures.txt"), "w", encoding="utf-8") as f:
             for u, e in self.failed:
                 f.write(f"{e}\t{u}\n")
-        for u, e in self.failed[:60]:
-            log(f"  {e}  {u}")
+        counts = {}
+        for _, e in self.failed:
+            counts[e] = counts.get(e, 0) + 1
+        for e, n in sorted(counts.items(), key=lambda kv: -kv[1])[:10]:
+            log(f"  {n:5d} x {e}   e.g. {', '.join(self.reason_examples.get(e, [])[:3])}")
+        if self.out_of_time:
+            log("NOTE: the crawl stopped at the time budget, so this export is incomplete.")
         if not self.home_ok:
             sys.exit("ERROR: the home page could not be exported; nothing deployed.")
 
@@ -321,6 +361,7 @@ def main():
     ap.add_argument("--out", default="site")
     ap.add_argument("--noindex", default="true", help="true = add X-Robots-Tag: noindex (test deploys)")
     ap.add_argument("--extra", default="scripts/extra-urls.txt", help="File of extra paths/URLs to fetch")
+    ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
     a = ap.parse_args()
 
     extra = []
@@ -328,7 +369,7 @@ def main():
         with open(a.extra, encoding="utf-8") as f:
             extra = [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
 
-    Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra).run()
+    Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes).run()
 
 
 if __name__ == "__main__":
