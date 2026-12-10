@@ -81,6 +81,14 @@ with sync_playwright() as p:
                 const w = i.closest('[data-id]'); const cs = getComputedStyle(i);
                 return (w ? w.dataset.id : '-') + ' natural ' + i.naturalWidth + 'x' + i.naturalHeight + ' shown ' + i.clientWidth + 'x' + i.clientHeight +
                   ' css h=' + cs.height + ' maxh=' + cs.maxHeight + ' fit=' + cs.objectFit + ' attr ' + i.getAttribute('width') + 'x' + i.getAttribute('height') + ' ' + i.currentSrc.split('/').pop(); })""")
+            mp = browser.new_page(viewport={"width": 412, "height": 915}, device_scale_factor=1.75, is_mobile=True)
+            mp.goto(url, wait_until="networkidle", timeout=90000); mp.mouse.wheel(0, 6000); mp.wait_for_timeout(3000)
+            bad += ["(phone) " + x for x in mp.eval_on_selector_all("img", """els => els.filter(i => i.naturalWidth && i.clientWidth && i.clientHeight &&
+                Math.abs((i.naturalWidth/i.naturalHeight) / (i.clientWidth/i.clientHeight) - 1) > 0.05).map(i => {
+                const w = i.closest('[data-id]'); const cs = getComputedStyle(i);
+                return (w ? w.dataset.id : '-') + ' natural ' + i.naturalWidth + 'x' + i.naturalHeight + ' shown ' + i.clientWidth + 'x' + i.clientHeight +
+                  ' css w=' + cs.width + ' h=' + cs.height + ' maxw=' + cs.maxWidth + ' ' + i.currentSrc.split('/').pop(); })""")]
+            mp.close()
             print("  stretched images:")
             for b in bad:
                 print("    " + b)
