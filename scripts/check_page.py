@@ -89,6 +89,15 @@ with sync_playwright() as p:
                 return (w ? w.dataset.id : '-') + ' natural ' + i.naturalWidth + 'x' + i.naturalHeight + ' shown ' + i.clientWidth + 'x' + i.clientHeight +
                   ' css w=' + cs.width + ' h=' + cs.height + ' maxw=' + cs.maxWidth + ' ' + i.currentSrc.split('/').pop(); })""")]
             mp.close()
+            page.mouse.move(200, 300); page.mouse.move(400, 500); page.wait_for_timeout(8000)
+            zs = page.evaluate("""() => [...document.querySelectorAll('[id*=zsiq],[class*=zsiq],[class*=siq-]')].filter(e => {
+                const cs = getComputedStyle(e); return cs.position === 'fixed' || e.id === 'zsiq_float'; }).slice(0, 8).map(e => {
+                const cs = getComputedStyle(e); const r = e.getBoundingClientRect();
+                return (e.tagName + '#' + e.id + '.' + String(e.className).replace(/ +/g, '.')).slice(0, 120) + ' pos=' + cs.position +
+                  ' bottom=' + cs.bottom + ' right=' + cs.right + ' inline=' + (e.getAttribute('style') || '').slice(0, 120) + ' box=' + Math.round(r.right) + ',' + Math.round(r.bottom); })""")
+            print("  zoho elements:")
+            for z in zs:
+                print("    " + z)
             print("  stretched images:")
             for b in bad:
                 print("    " + b)
