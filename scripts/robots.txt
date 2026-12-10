@@ -1,0 +1,7 @@
+# robots.txt for the static site (replaces the one WordPress serves).
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+Sitemap: https://ankurborwankar.com/sitemap_index.xml

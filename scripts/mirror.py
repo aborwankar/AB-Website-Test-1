@@ -419,6 +419,12 @@ class Exporter:
         if lines:
             with open(os.path.join(self.out, "_redirects"), "w", encoding="utf-8") as f:
                 f.write("\n".join(lines[:2000]) + "\n")
+        robots = os.path.join(os.path.dirname(os.path.abspath(__file__)), "robots.txt")
+        if os.path.exists(robots):  # hand-kept robots.txt (content signals) replaces WordPress's
+            with open(robots, encoding="utf-8") as src, \
+                 open(os.path.join(self.out, "robots.txt"), "w", encoding="utf-8") as dst:
+                dst.write(src.read())
+            log("robots.txt: using scripts/robots.txt")
         if self.noindex:
             with open(os.path.join(self.out, "_headers"), "w", encoding="utf-8") as f:
                 f.write("/*\n  X-Robots-Tag: noindex\n")
