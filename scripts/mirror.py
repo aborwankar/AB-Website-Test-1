@@ -51,9 +51,13 @@ ASSET_EXT = {
 TEXT_EXT = {".css", ".js", ".mjs", ".json", ".xml", ".xsl", ".txt", ".svg", ".html", ".htm"}
 
 ATTR_RE = re.compile(
-    r"""(?:href|src|srcset|poster|action|content|data-[\w-]+)\s*=\s*(["'])(.*?)\1""",
+    r"""\s(href|src|srcset|poster|action|content|data-[\w-]+)\s*=\s*(["'])(.*?)\2""",
     re.IGNORECASE | re.DOTALL,
 )
+# href/src/action/poster always hold an address. content= and data-* usually hold
+# plain text (titles, IDs, sizes), so only accept values that clearly look like one.
+URL_ATTRS = {"href", "src", "action", "poster"}
+LOOKS_LIKE_URL = re.compile(r"^(?:https?:)?//|^/(?!/)|^\.\.?/")
 CSS_URL_RE = re.compile(r"""url\(\s*(['"]?)([^'")]+?)\1\s*\)""", re.IGNORECASE)
 CSS_IMPORT_RE = re.compile(r"""@import\s+(['"])([^'"]+)\1""", re.IGNORECASE)
 LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>", re.IGNORECASE)
@@ -97,7 +101,7 @@ class Exporter:
         raw = raw.strip().replace("\\/", "/").replace("&amp;", "&")
         if raw.startswith(("data:", "mailto:", "tel:", "javascript:", "#", "about:", "blob:")):
             return None
-        if "{{" in raw or "${" in raw or "<" in raw:
+        if "{{" in raw or "${" in raw or "<" in raw or re.search(r"\s", raw):
             return None
         try:
             url = urllib.parse.urljoin(base, raw)
@@ -163,12 +167,20 @@ class Exporter:
                 found.add(u)
 
         if kind in ("html", "svg"):
-            for _, val in ATTR_RE.findall(text):
-                if "," in val and re.search(r"\s\d+[wx]\s*(,|$)", val):   # srcset
+            for name, _, val in ATTR_RE.findall(text):
+                name = name.lower()
+                val = val.strip()
+                if not val:
+                    continue
+                if name.endswith("srcset"):                       # srcset, data-srcset
                     for part in val.split(","):
-                        add(part.strip().split(" ")[0])
-                else:
+                        bits = part.strip().split()
+                        if bits:
+                            add(bits[0])
+                elif name in URL_ATTRS:
                     add(val)
+                elif LOOKS_LIKE_URL.search(val) and not re.search(r"\s", val):
+                    add(val)                                      # content=, data-* that are addresses
         if kind in ("html", "css", "svg"):
             for _, val in CSS_URL_RE.findall(text):
                 add(val)
