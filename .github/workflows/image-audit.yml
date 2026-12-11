@@ -1,0 +1,36 @@
+name: Image audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Site to audit"
+        default: "https://ankurborwankar.com"
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install a headless browser
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Audit
+        run: python3 -I scripts/image_audit.py "${{ inputs.site }}"
+      - name: Push results to the screens branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp image-audit.json /tmp/out/ 2>/dev/null || true
+          git config user.name "screenshot-bot"; git config user.email "screenshot-bot@users.noreply.github.com"
+          git checkout --orphan screens-tmp
+          git rm -rq --cached . ; rm -rf ./*
+          cp /tmp/out/* . 2>/dev/null || true
+          git add -A && git commit -qm "image audit ${{ github.run_id }}" && git push -f origin HEAD:screens
