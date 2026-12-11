@@ -42,6 +42,8 @@ with sync_playwright() as p:
         page.mouse.wheel(0, 4000)            # trigger lazy handlers
         page.wait_for_timeout(4000)
         info = page.evaluate(PROBE)
+        page.mouse.wheel(0, -10000); page.wait_for_timeout(1000)
+        page.screenshot(path=f"shot-{label.lower()}.png", full_page=False)
         print(f"===== {label}: {url}")
         for k, v in info.items():
             print(f"  {k}: {v}")
