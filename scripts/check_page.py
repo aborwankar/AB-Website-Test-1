@@ -33,6 +33,8 @@ with sync_playwright() as p:
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(f"PAGE ERROR: {e}"))
         page.on("request", lambda r: scripts.append(r.url) if r.resource_type == "script" else None)
+        styles = []
+        page.on("response", lambda r: styles.append(f"{r.status} {r.request.resource_type} {r.url}") if r.request.resource_type in ("stylesheet", "font") else None)
         url = base + path
         resp = page.goto(url, wait_until="networkidle", timeout=90000)
         hd = resp.headers if resp else {}
@@ -49,6 +51,12 @@ with sync_playwright() as p:
         print(f"  console errors ({len(errors)}):")
         for e in errors[:20]:
             print("    " + e[:300])
+        print(f"  stylesheets and fonts ({len(styles)}):")
+        for x in styles[:60]:
+            print("    " + x[:170])
+        fams = page.evaluate("() => [...new Set([...document.querySelectorAll('h1,h2,h3,p,a,li')].slice(0,200).map(e => getComputedStyle(e).fontFamily))].slice(0,12)")
+        print("  computed font families:", fams)
+        print("  fonts loaded:", page.evaluate("() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).slice(0, 20)"))
         el = [s for s in scripts if "/elementor/" in s]
         print(f"  elementor scripts loaded ({len(el)}):")
         for s in el[:40]:
