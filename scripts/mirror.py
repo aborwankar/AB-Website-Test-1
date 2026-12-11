@@ -80,6 +80,15 @@ class Exporter:
         self.bare_host = self.host[4:] if self.host.startswith("www.") else self.host
         self.hosts = {self.bare_host, "www." + self.bare_host}
         self.target = target.rstrip("/")
+        # Links that already point at the published address (e.g. ankurborwankar.com while the
+        # WordPress lives at wp.ankurborwankar.com) are fetched from the WordPress host instead.
+        self.alias_hosts = set()
+        if self.target:
+            th = urllib.parse.urlsplit(self.target).netloc.lower()
+            tb = th[4:] if th.startswith("www.") else th
+            if tb and tb != self.bare_host:
+                self.alias_hosts = {tb, "www." + tb}
+        self.source_scheme = p.scheme
         self.out = os.path.abspath(out)
         self.noindex = noindex
         self.extra_urls = extra_urls
@@ -113,7 +122,9 @@ class Exporter:
             return None
         if p.scheme not in ("http", "https"):
             return None
-        if p.netloc.lower() not in self.hosts:
+        if p.netloc.lower() in self.alias_hosts:
+            p = p._replace(scheme=self.source_scheme, netloc=self.host)
+        elif p.netloc.lower() not in self.hosts:
             return None
         path = p.path or "/"
         if any(path.startswith(s) for s in SKIP_PREFIXES):
