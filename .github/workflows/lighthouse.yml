@@ -46,4 +46,14 @@ jobs:
             if(x.scoreDisplayMode==="informative"||x.scoreDisplayMode==="notApplicable"||x.scoreDisplayMode==="manual") continue;
             console.log(`  [${cid}] ${x.id}: ${x.title} ${x.displayValue||""}`);
             (Array.isArray(x.details?.items)?x.details.items:[]).slice(0,12).forEach(it=>console.log("      - "+(it.url||it.node?.snippet||it.source?.url||it.label||JSON.stringify(it).slice(0,140))+(it.totalBytes?" total="+Math.round(it.totalBytes/1024)+"KB":"")+(it.wastedBytes?" waste="+Math.round(it.wastedBytes/1024)+"KB":"")+(it.wastedMs?" ms="+Math.round(it.wastedMs):"")));
-          }'
+          }
+          console.log("\nConsole errors (all runs):");
+          runs.forEach((run,n)=>{
+            const items=run.audits["errors-in-console"]?.details?.items||[];
+            if(!items.length) console.log(`  run ${n+1}: none`);
+            items.forEach(it=>{
+              const loc=it.sourceLocation||{};
+              console.log(`  run ${n+1}: [${it.source||""}] ${String(it.description||"").slice(0,400)}`);
+              console.log(`      at ${loc.url||it.url||""}${loc.line!==undefined?":"+(loc.line+1)+":"+(loc.column||0):""}`);
+            });
+          });'
