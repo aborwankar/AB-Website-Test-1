@@ -18,10 +18,10 @@ jobs:
     timeout-minutes: 40
     env:
       # Set these under Settings -> Secrets and variables -> Actions -> Variables
-      SOURCE_URL: ${{ vars.SOURCE_URL || 'https://ankurborwankar.com' }}
-      TARGET_BASE: ${{ vars.TARGET_BASE }}            # empty = root-relative links (test mode)
+      SOURCE_URL: ${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}
+      TARGET_BASE: ${{ vars.TARGET_BASE || 'https://ankurborwankar.com' }}
       PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'ankurborwankar' }}
-      NOINDEX: ${{ vars.NOINDEX || 'true' }}          # 'false' once this is your real site
+      NOINDEX: ${{ vars.NOINDEX || 'false' }}
     steps:
       - uses: actions/checkout@v4
 
