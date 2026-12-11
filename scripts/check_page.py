@@ -106,6 +106,8 @@ with sync_playwright() as p:
                 print("    " + h)
             print("  twitter:card tags:", page.eval_on_selector_all('meta[name="twitter:card"]', "els => els.map(e => e.content)"))
         if label == "COPY":
+            h = page.content()
+            print("  'wp.ankurborwankar.com' mentions in copy:", h.count("wp.ankurborwankar.com"))
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
                 r = page.request.get(base + extra)
                 print(f"  {extra}: {r.status} {r.headers.get('content-type','')}")
