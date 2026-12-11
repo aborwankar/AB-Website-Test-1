@@ -35,6 +35,10 @@ jobs:
           for m in re.finditer(r'<script[^>]*id="(jquery[^"]*-js-(?:after|before|extra))"[^>]*>(.*?)</script>', html, re.S):
               print("=== " + m.group(1))
               print(m.group(2).strip()[:1500])
+          body_at = html.find("<body")
+          print("=== Font Awesome stylesheet tags (where in the page):")
+          for m in re.finditer(r'<link[^>]*font-awesome[^>]*>', html, re.I):
+              print("  " + ("HEAD " if m.start() < body_at else "BODY ") + m.group(0)[:220])
           print("=== script tags mentioning jquery (src or id):")
           for m in re.finditer(r'<script[^>]*(?:jquery)[^>]*>', html, re.I):
               print("  " + m.group(0)[:220])
