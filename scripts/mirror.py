@@ -443,7 +443,11 @@ class Exporter:
                  "/wp-content/plugins/*\n" + month,
                  "/wp-content/themes/*\n" + month,
                  "/wp-includes/*\n" + month,
-                 "/wp-content/uploads/elementor/css/*\n  ! Cache-Control\n"]
+                 "/wp-content/uploads/elementor/css/*\n  ! Cache-Control\n",
+                 # Let the WordPress editor (on its own address) use the site's fonts
+                 "/*.woff2\n  Access-Control-Allow-Origin: *\n",
+                 "/*.woff\n  Access-Control-Allow-Origin: *\n",
+                 "/*.ttf\n  Access-Control-Allow-Origin: *\n"]
         if self.noindex:
             rules.insert(0, "/*\n  X-Robots-Tag: noindex\n")
         with open(os.path.join(self.out, "_headers"), "w", encoding="utf-8") as f:
