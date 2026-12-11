@@ -39,6 +39,7 @@ jobs:
           const a=r.audits;
           for (const k of ["first-contentful-paint","largest-contentful-paint","total-blocking-time","cumulative-layout-shift","speed-index","server-response-time"]) if(a[k]) console.log(`  ${a[k].title}: ${a[k].displayValue||""}`);
           console.log("\nLCP element:", JSON.stringify(a["largest-contentful-paint-element"]?.details?.items?.[0]?.items?.[0]?.node?.snippet||""));
+          { const b=a["lcp-breakdown-insight"]||a["lcp-phases-insight"]; const it=b?.details?.items||[]; it.forEach(t=>(t.items||[]).forEach(x=>{ if(x.subpart||x.label) console.log("  LCP phase:", x.label||x.subpart, Math.round(x.duration||0),"ms"); if(x.node?.selector||x.node?.path) console.log("  LCP node:", x.node.selector||"", x.node.nodeLabel||""); })); const e=a["largest-contentful-paint-element"]?.details?.items?.[0]?.items?.[0]?.node; if(e) console.log("  LCP selector:", e.selector, "|", e.nodeLabel); }
           console.log("\nIssues (score < 0.9):");
           for (const [cid,c] of Object.entries(r.categories)) for (const ref of c.auditRefs) {
             const x=a[ref.id]; if(!x||x.score===null||x.score>=0.9||ref.weight===0&&cid!=="performance") continue;
