@@ -10,6 +10,9 @@ on:
         description: "Live site to inspect (blank = this site's WordPress)"
         default: ""
 
+permissions:
+  contents: write
+
 jobs:
   compare:
     runs-on: ubuntu-latest
@@ -31,3 +34,13 @@ jobs:
         with:
           name: screenshots
           path: shot-*.png
+      - name: Push screenshots to the screens branch
+        if: always()
+        run: |
+          mkdir -p /tmp/shots && cp shot-*.png /tmp/shots/ 2>/dev/null || true
+          git config user.name "screenshot-bot"; git config user.email "screenshot-bot@users.noreply.github.com"
+          git fetch origin screens || true
+          git checkout --orphan screens-tmp
+          git rm -rq --cached . ; rm -rf ./*
+          cp /tmp/shots/*.png . 2>/dev/null || true
+          git add *.png && git commit -qm "screenshots ${{ github.run_id }}" && git push -f origin HEAD:screens
