@@ -34,7 +34,9 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(f"PAGE ERROR: {e}"))
         page.on("request", lambda r: scripts.append(r.url) if r.resource_type == "script" else None)
         url = base + path
-        page.goto(url, wait_until="networkidle", timeout=90000)
+        resp = page.goto(url, wait_until="networkidle", timeout=90000)
+        hd = resp.headers if resp else {}
+        print(f"  [{label}] status {resp.status if resp else '-'} server={hd.get('server')} x-robots-tag={hd.get('x-robots-tag')} cf-ray={'yes' if hd.get('cf-ray') else 'no'} final={page.url}")
         page.mouse.wheel(0, 4000)            # trigger lazy handlers
         page.wait_for_timeout(4000)
         info = page.evaluate(PROBE)
