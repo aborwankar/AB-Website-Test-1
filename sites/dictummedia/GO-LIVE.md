@@ -93,9 +93,11 @@ Edit in Elementor at wp.dictummedia.com (cPanel server 103.14.121.95)
 - Search Console: remove 5 old 2020 sitemaps that error (`sitemap.xml`, `sitemap-1.xml`,
   `news-sitemap.xml`, `video-sitemap-1.xml`, `image-sitemap-1.xml`); done by owner. `/404-2/`
   noindexed and out of the sitemap (12 Dec). Still to do: validate the `/customers/` 404 fix.
-- The Ukraine page (`/designing-building-free-websites-ukraine-startups-small-businesses/`) is not
-  in the sitemap, so it is not exported; the static site serves the homepage at that URL.
-- Deploy-trigger snippet clears Elementor + WP-Optimize caches but not Rank Math's sitemap cache.
+- Done 12 Dec: the Ukraine page had a hand-set Rank Math canonical (`/ukraine/`, itself a redirect
+  back to the page), so Rank Math left it out of the sitemap and it was never exported. Canonical
+  cleared; page added to `extra-urls.txt`; now live and in the sitemap.
+- Done 12 Dec: deploy-trigger snippet (WPCode 5878) now also clears Rank Math's sitemap cache;
+  updated in wp-admin by Claude, tested by a real snippet-save export.
 - DMARC: read Cloudflare's reports after a few days; tighten `p=none` only when all senders pass.
 - Plugins: HFCM, Image Prioritizer, Embed Optimizer deleted; Optimization Detective inactive.
   Vibe AI (WPVibe) to be removed (revoke its Application Password first).
