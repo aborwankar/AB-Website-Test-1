@@ -2,6 +2,8 @@
 /**
  * dictummedia.com: WordPress -> GitHub Actions -> Cloudflare Pages
  *
+ * WPCode title: Static site deploy trigger - By Claude
+ *
  * WPCode: Add Snippet > PHP Snippet, "Run Everywhere", Active. Same as the
  * ankurborwankar.com snippet, plus:
  *  - tells the workflow which site to export (client_payload.site = dictummedia)
