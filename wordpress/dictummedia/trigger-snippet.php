@@ -1,14 +1,15 @@
 <?php
 /**
- * dictummedia.com: WordPress -> GitHub Actions -> Cloudflare Pages
- *
  * WPCode title: Static site deploy trigger - By Claude
+ *
+ * dictummedia.com: WordPress -> GitHub Actions -> Cloudflare Pages
  *
  * WPCode: Add Snippet > PHP Snippet, "Run Everywhere", Active. Same as the
  * ankurborwankar.com snippet, plus:
  *  - tells the workflow which site to export (client_payload.site = dictummedia)
- *  - clears the Elementor CSS cache and the WP-Optimize page cache just before
- *    asking for an export, so the crawler never copies stale or missing CSS.
+ *  - clears the Elementor CSS cache, the WP-Optimize page cache and the Rank Math
+ *    sitemap cache just before asking for an export, so the crawler never copies
+ *    stale or missing CSS, or a sitemap that still lists noindexed pages.
  * Saves within two minutes of each other are grouped into one export.
  *
  * Needs, in wp-config.php (above "That's all, stop editing!"), pasted by you:
@@ -51,6 +52,9 @@ add_action( 'dm_static_deploy', function () {
 	}
 	if ( function_exists( 'wpo_cache_flush' ) ) {
 		wpo_cache_flush();
+	}
+	if ( class_exists( '\RankMath\Sitemap\Cache' ) ) {
+		\RankMath\Sitemap\Cache::invalidate_storage();
 	}
 	wp_remote_post(
 		'https://api.github.com/repos/' . AB_STATIC_GH_REPO . '/dispatches',

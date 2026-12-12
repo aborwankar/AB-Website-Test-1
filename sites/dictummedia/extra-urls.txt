@@ -2,3 +2,4 @@
 # Paths are relative to the site, e.g. /wp-content/plugins/elementor/assets/js/some-chunk.bundle.min.js
 /page-sitemap.xml
 
+/designing-building-free-websites-ukraine-startups-small-businesses/
