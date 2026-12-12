@@ -85,12 +85,17 @@ Edit in Elementor at wp.dictummedia.com (cPanel server 103.14.121.95)
 | First export after the move lacked image lazy-loading (no visitor data for the new wp. URL yet), mobile Lighthouse 71–78 | Re-export → PageSpeed mobile 100 |
 | URL-encoded wp. addresses in oEmbed `<link>` tags | Added `https%3A%2F%2Fwp.dictummedia.com` to the export's replace list |
 | Closing the Claude browser tab logged cPanel out | Keep the cPanel tab open while working |
+| 12 Dec 2026: after a full cache clear, an export shipped pages with **no contact forms**. Elementor's "WordPress widget" wrapper for Ninja Forms (`wp-widget-ninja_forms_widget`) renders empty; the Elementor element cache had hidden it | Owner rolled Pages back to `a2b29c1e`. All 15 widgets (Contact + 7 service pages, form 3; Ukraine page, form 4) replaced with Elementor **Shortcode** widgets `[ninja_form id=N]`, same padding/background/radius/shadow. Re-exported (`5f4d2968`); check.yml form test passes on /contact/ and a service page. Never use the WordPress-widget wrapper for forms again |
+| Logged in on wp., forms spin forever | Only for logged-in users: the admin bar loads lodash, and WP-Optimize "defer all JS" runs lodash's `noConflict()` inline script before the deferred lodash file, so `_` ends up as lodash and Ninja Forms breaks. Visitors and the export are not affected; test forms logged out (check.yml with `copy=https://wp.dictummedia.com`) |
 
 ## Leftovers / later
 
 - Search Console: remove 5 old 2020 sitemaps that error (`sitemap.xml`, `sitemap-1.xml`,
-  `news-sitemap.xml`, `video-sitemap-1.xml`, `image-sitemap-1.xml`); `/404-2/` page is in the
-  sitemap but returns 404 (noindex it in Rank Math); validate the `/customers/` 404 fix.
+  `news-sitemap.xml`, `video-sitemap-1.xml`, `image-sitemap-1.xml`); done by owner. `/404-2/`
+  noindexed and out of the sitemap (12 Dec). Still to do: validate the `/customers/` 404 fix.
+- The Ukraine page (`/designing-building-free-websites-ukraine-startups-small-businesses/`) is not
+  in the sitemap, so it is not exported; the static site serves the homepage at that URL.
+- Deploy-trigger snippet clears Elementor + WP-Optimize caches but not Rank Math's sitemap cache.
 - DMARC: read Cloudflare's reports after a few days; tighten `p=none` only when all senders pass.
 - Plugins: HFCM, Image Prioritizer, Embed Optimizer deleted; Optimization Detective inactive.
   Vibe AI (WPVibe) to be removed (revoke its Application Password first).
