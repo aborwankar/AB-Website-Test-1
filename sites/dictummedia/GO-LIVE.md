@@ -107,5 +107,7 @@ Edit in Elementor at wp.dictummedia.com (cPanel server 103.14.121.95)
   other published pages checked: no custom canonicals.
 - AutoSSL (13 Dec): all dictummedia names validated, nothing excluded. Only problems account-wide:
   wp.ankurborwankar.com and www.wp.ankurborwankar.com "unmanaged". Excluding dictummedia.com and
-  www.dictummedia.com (served by Cloudflare) awaits owner approval.
+  www.dictummedia.com (served by Cloudflare) is not possible from this cPanel account: SSL/TLS
+  Status has no exclude controls or "Run AutoSSL" button (AutoSSL is managed by the host). Ask
+  the host to exclude them, or accept a failed DCV for those two names at renewal (~Feb 2027).
 - DMARC reminder set for 16 Dec 2026, 10:00 IST.
