@@ -59,7 +59,7 @@ jobs:
               NOINDEX="false"
               SITE_DIR="sites/dictummedia"
               # Old temporary host left in the content by a past search-replace
-              REPLACES="http://sh118.global.temp.domains/~dictumme=https://dictummedia.com|https://sh118.global.temp.domains/~dictumme=https://dictummedia.com|@sh118.global.temp.domains=@dictummedia.com" ;;
+              REPLACES="http://sh118.global.temp.domains/~dictumme=https://dictummedia.com|https://sh118.global.temp.domains/~dictumme=https://dictummedia.com|@sh118.global.temp.domains=@dictummedia.com|https%3A%2F%2Fwp.dictummedia.com=https%3A%2F%2Fdictummedia.com" ;;
             *) echo "Unknown site: $SITE"; exit 1 ;;
           esac
           [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"
