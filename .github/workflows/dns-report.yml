@@ -9,6 +9,9 @@ on:
       domains:
         description: "Domains, space-separated"
         default: "dictummedia.com borwankarlaw.com prenupindia.com ankurborwankar.com"
+      extra:
+        description: "Extra full hostnames to look up at each domain's own nameservers (any type)"
+        default: ""
       look_for:
         description: "Text to search for in the other domains' records"
         default: "dictummedia"
@@ -26,6 +29,7 @@ jobs:
         env:
           DOMAINS: ${{ inputs.domains }}
           LOOK_FOR: ${{ inputs.look_for }}
+          EXTRA: ${{ inputs.extra }}
         run: |
           sudo apt-get install -y -qq dnsutils >/dev/null 2>&1 || true
           OUT=dns-report.txt; : > $OUT
@@ -73,6 +77,18 @@ jobs:
             done
             echo >> $OUT
           done
+          if [ -n "$EXTRA" ]; then
+            echo "################ extra hostnames" >> $OUT
+            for h in $EXTRA; do
+              base=$(echo "$h" | awk -F. '{print $(NF-1)"."$NF}')
+              ns=$(dig +short NS "$base" | head -1)
+              for t in A AAAA CNAME MX TXT SRV; do dig +noall +answer +norec "$h" $t @"$ns" 2>/dev/null; done | sort -u >> $OUT
+              [ -z "$(dig +short "$h" @"$ns")" ] && echo "  $h: no A/CNAME at $ns" >> $OUT
+            done
+            echo "---- reverse DNS (server hostname)" >> $OUT
+            for ip in 103.14.121.95 103.14.120.119; do echo "  $ip -> $(dig +short -x $ip | tr '\n' ' ')" >> $OUT; done
+            echo "  mail.dictummedia.com SMTP banner: $(timeout 8 bash -c 'exec 3<>/dev/tcp/mail.dictummedia.com/25; head -1 <&3' 2>/dev/null)" >> $OUT
+          fi
           echo "################ references to '$LOOK_FOR'" >> $OUT
           grep -n -i "$LOOK_FOR" $OUT | grep -v "^.*################" | grep -iv "^[0-9]*:$LOOK_FOR\." | head -100 >> $OUT || true
           cat $OUT
