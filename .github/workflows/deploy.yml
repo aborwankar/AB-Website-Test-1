@@ -52,12 +52,11 @@ jobs:
               REPLACES="" ;;
             dictummedia)
               # Defaults in this file on purpose (repo variables belong to ankurborwankar).
-              # PRE-LAUNCH: crawl the live WordPress, root-relative links, noindex on pages.dev.
-              # GO-LIVE: change to https://wp.dictummedia.com / https://dictummedia.com / false.
-              SOURCE_URL="https://dictummedia.com"
-              TARGET_BASE="relative"
+              # LIVE since go-live: WordPress at wp., static site at dictummedia.com.
+              SOURCE_URL="https://wp.dictummedia.com"
+              TARGET_BASE="https://dictummedia.com"
               PAGES_PROJECT="dictummedia"
-              NOINDEX="true"
+              NOINDEX="false"
               SITE_DIR="sites/dictummedia"
               # Old temporary host left in the content by a past search-replace
               REPLACES="http://sh118.global.temp.domains/~dictumme=https://dictummedia.com|https://sh118.global.temp.domains/~dictumme=https://dictummedia.com|@sh118.global.temp.domains=@dictummedia.com" ;;
