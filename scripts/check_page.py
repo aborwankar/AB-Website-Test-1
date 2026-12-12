@@ -72,6 +72,20 @@ def test_form(page):
     form.screenshot(path="shot-form.png")
 
 
+PROBE = """() => ({
+  dropCapWidgets: document.querySelectorAll('.elementor-drop-cap-yes').length,
+  dropCapsRendered: document.querySelectorAll('.elementor-drop-cap').length,
+  elementorFrontend: typeof window.elementorFrontend !== 'undefined',
+  elementorReady: !!(window.elementorFrontend && window.elementorFrontend.elementsHandler),
+  title: document.title,
+  canonical: (document.querySelector('link[rel=canonical]')||{}).href || null,
+  metaRobots: (document.querySelector('meta[name=robots]')||{}).content || null,
+  metaDescription: ((document.querySelector('meta[name=description]')||{}).content || '').slice(0, 80),
+  schemaTypes: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => {
+    try { const j = JSON.parse(s.textContent); const g = j['@graph'] || [j];
+          return g.map(x => x['@type']).flat().join(','); } catch (e) { return 'unparseable'; } }),
+})"""
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for label, base in (("LIVE", live), ("COPY", copy)):
