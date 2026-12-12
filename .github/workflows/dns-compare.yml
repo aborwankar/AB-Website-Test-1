@@ -38,13 +38,14 @@ jobs:
         run: |
           OUT=dns-compare.txt
           echo "Old: $OLD   New: $NEW   ($(date -u))" > $OUT
-          norm() { sed -E 's/^[^ \t]+[ \t]+[0-9]+[ \t]+IN[ \t]+//; s/" "//g' | sort; }
+          # keep only answers of the asked type, drop name/TTL/class, squeeze whitespace
+          norm() { awk -v t="$1" '$4==t' | sed -E 's/^[^ \t]+[ \t]+[0-9]+[ \t]+IN[ \t]+//; s/[ \t]+/ /g; s/" "//g' | sort; }
           same=0; diffc=0
           while read -r n; do
             case "$n" in ''|\#*) continue;; esac
             for t in A AAAA CNAME MX TXT SRV CAA; do
-              a=$(dig +noall +answer +norec "$n" $t @"$OLD" 2>/dev/null | awk -v n="$n." '$1==n' | norm)
-              b=$(dig +noall +answer +norec "$n" $t @"$NEW" 2>/dev/null | awk -v n="$n." '$1==n' | norm)
+              a=$(dig +noall +answer +norec "$n" $t @"$OLD" 2>/dev/null | awk -v n="$n." '$1==n' | norm $t)
+              b=$(dig +noall +answer +norec "$n" $t @"$NEW" 2>/dev/null | awk -v n="$n." '$1==n' | norm $t)
               if [ "$a" = "$b" ]; then
                 [ -n "$a" ] && same=$((same+1))
               else
