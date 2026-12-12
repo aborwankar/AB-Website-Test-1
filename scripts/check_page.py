@@ -43,6 +43,15 @@ def test_form(page):
             route.fulfill(status=200, content_type="application/json",
                           body=json.dumps({"success": True, "message": "mocked"}))
     page.route("https://api.web3forms.com/**", handle)
+    def on_resp(r):
+        if "api.web3forms.com" in r.url:
+            try:
+                body = r.text()[:300]
+            except Exception:
+                body = "(no body)"
+            print(f"  form test: Web3Forms answered HTTP {r.status}: {body}")
+    page.on("response", on_resp)
+    page.on("console", lambda m: print("  console:", m.text[:200]) if "web3forms" in m.text.lower() or m.type == "error" else None)
     sel = ".submit-wrap input, .submit-container input, input[type=submit], button[type=submit], input[type=button]"
     btn = form.query_selector(sel)
     if not btn:
@@ -62,6 +71,8 @@ def test_form(page):
                    "+91 90000 00000" if t == "tel" or "phone" in ph else
                    "Automated test from the static copy, please ignore." if el.evaluate("e => e.tagName") == "TEXTAREA" else
                    "Static Copy Test")
+            if t == "email" or "email" in ph:
+                val = os.environ.get("TEST_EMAIL", "contact@dictummedia.com")
             el.fill(val)
         form.query_selector(sel).click(timeout=5000)  # 2) filled submit (Ninja Forms re-renders the button)
         page.wait_for_timeout(3000 if real_submit else 1500)
