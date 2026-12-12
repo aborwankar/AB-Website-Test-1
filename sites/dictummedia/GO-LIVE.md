@@ -102,6 +102,10 @@ Edit in Elementor at wp.dictummedia.com (cPanel server 103.14.121.95)
 - Plugins: HFCM, Image Prioritizer, Embed Optimizer deleted; Optimization Detective inactive.
   Vibe AI (WPVibe) removed by owner.
 - The old zone on ns3/ns4.777servers.com stays as it is (cPanel still uses it for AutoSSL/mail).
-- Homepage (page 517) is missing from page-sitemap.xml: it has a hand-set Rank Math canonical
-  `https://wp.dictummedia.com` (no trailing slash), same pattern as the Ukraine page.
+- Done 13 Dec: homepage (page 517) had a hand-set Rank Math canonical `https://wp.dictummedia.com`
+  (no trailing slash), which kept it out of the sitemap. Cleared; now in page-sitemap.xml. All
+  other published pages checked: no custom canonicals.
+- AutoSSL (13 Dec): all dictummedia names validated, nothing excluded. Only problems account-wide:
+  wp.ankurborwankar.com and www.wp.ankurborwankar.com "unmanaged". Excluding dictummedia.com and
+  www.dictummedia.com (served by Cloudflare) awaits owner approval.
 - DMARC reminder set for 16 Dec 2026, 10:00 IST.
