@@ -169,12 +169,12 @@ class Exporter:
 
     # ---------- fetching ----------
 
-    def fetch(self, url):
+    def fetch(self, url, timeout=TIMEOUT, retries=RETRIES):
         last = None
-        for attempt in range(RETRIES + 1):
+        for attempt in range(retries + 1):
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             try:
-                with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
                     return r.status, r.headers.get("Content-Type", ""), r.read(), r.geturl()
             except urllib.error.HTTPError as e:
                 body = e.read() if e.code == 404 else b""
@@ -383,9 +383,11 @@ class Exporter:
             # Only the plugin folders the site actually uses (e.g. "assets"), never PHP
             top_dirs = {d for d in os.listdir(plugin_dir) if os.path.isdir(os.path.join(plugin_dir, d))}
             added = 0
+            tried = []
             for ver in sorted(versions, reverse=True):
-                status, _, body, _ = self.fetch(f"{self.plugin_zip_base}{slug}.{ver}.zip")
+                status, _, body, final = self.fetch(f"{self.plugin_zip_base}{slug}.{ver}.zip", timeout=180, retries=3)
                 if status != 200 or not body.startswith(b"PK"):
+                    tried.append(f"{ver}: HTTP {status}" + (f" {final}" if status == 0 else ""))
                     continue
                 try:
                     zf = zipfile.ZipFile(io.BytesIO(body))
@@ -418,7 +420,7 @@ class Exporter:
                 log(f"Plugin files: {slug} {ver} -> added {added} on-demand files from {sorted(top_dirs)}")
                 break
             else:
-                log(f"Plugin files: {slug} not available on WordPress.org (premium or custom) - skipped")
+                log(f"Plugin files: {slug} not available on WordPress.org (premium or custom) - skipped [{'; '.join(tried)[:300]}]")
 
     def write_404(self):
         status, _, body, _ = self.fetch(self.source + "/__static-export-404-check__/")
