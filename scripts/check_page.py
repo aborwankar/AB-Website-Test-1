@@ -202,6 +202,10 @@ with sync_playwright() as p:
             h = page.content()
             print(f"  '{leak}' mentions in copy:", h.count(leak))
             print("  static-export marker:", 'name="static-export"' in h)
+            page.mouse.move(200, 300); page.mouse.wheel(0, 400); page.mouse.move(400, 500); page.wait_for_timeout(10000)
+            print("  zoho on copy:", page.evaluate("""() => ({widget: !!document.getElementById('zsiq_float'),
+                salesiq: !!(window.$zoho && $zoho.salesiq && $zoho.salesiq.floatwindow),
+                scripts: [...document.scripts].filter(s => /zoho/i.test(s.src)).length})"""))
             test_form(page)
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
                 r = page.request.get(base + extra)
