@@ -70,7 +70,7 @@ def log(*a):
 
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
-                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=()):
+                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100):
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
         if p.scheme not in ("http", "https") or not p.netloc:
@@ -105,6 +105,7 @@ class Exporter:
         self.plugin_zip_base = plugin_zip_base.rstrip("/") + "/"
         # Folder holding this site's redirects.txt and robots.txt (default: scripts/)
         self.site_dir = site_dir or os.path.dirname(os.path.abspath(__file__))
+        self.min_files = min_files
         # OLD=NEW text fixes applied to every text file before links are read
         # (e.g. an old temporary host left behind in the content). Also JSON-escaped.
         self.replaces = []
@@ -301,6 +302,9 @@ class Exporter:
         self.saved[dest] = url
         if url.rstrip("/") == self.source or urllib.parse.urlsplit(url).path in ("", "/"):
             self.home_ok = True
+            if kind == "html":
+                t = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+                log(f"Home page: {len(body)} bytes, {len(links)} links, title {t.group(1).strip()[:80] if t else '-'!r}")
         return url, links, None
 
     # ---------- main loop ----------
@@ -486,6 +490,9 @@ class Exporter:
             log("NOTE: the crawl stopped at the time budget, so this export is incomplete.")
         if not self.home_ok:
             sys.exit("ERROR: the home page could not be exported; nothing deployed.")
+        if len(self.saved) < self.min_files:
+            sys.exit(f"ERROR: only {len(self.saved)} files exported (minimum {self.min_files}); the server probably "
+                     "answered with a firewall/challenge page. Nothing deployed; the current site stays as it is.")
 
 
 def main():
@@ -496,6 +503,8 @@ def main():
     ap.add_argument("--noindex", default="true", help="true = add X-Robots-Tag: noindex (test deploys)")
     ap.add_argument("--site-dir", default="", help="Folder with this site's redirects.txt, robots.txt, extra-urls.txt (default scripts/)")
     ap.add_argument("--extra", default="", help="File of extra paths/URLs to fetch (default <site-dir>/extra-urls.txt)")
+    ap.add_argument("--min-files", type=int, default=100,
+                    help="Refuse to finish (so nothing is deployed) if fewer files than this were exported")
     ap.add_argument("--replace", action="append", default=[], metavar="OLD=NEW",
                     help="Fix text before crawling, e.g. an old host left in the content (repeatable)")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
@@ -518,7 +527,7 @@ def main():
             replaces.append((old, new))
 
     Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
-             a.plugin_zip_base, site_dir, replaces).run()
+             a.plugin_zip_base, site_dir, replaces, a.min_files).run()
 
 
 if __name__ == "__main__":
