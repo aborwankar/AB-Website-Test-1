@@ -1,0 +1,43 @@
+name: DNS zone file from nameserver answers
+
+# Read-only. Builds a BIND zone file from the authoritative nameserver's
+# answers for every hostname in a names file (all record types), for
+# importing into Cloudflare. Pushes zonefile.txt to the reports branch.
+on:
+  workflow_dispatch:
+    inputs:
+      names_file:
+        default: "sites/dictummedia/zone-names.txt"
+      ns:
+        default: "ns3.777servers.com"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env:
+          NAMES: ${{ inputs.names_file }}
+          NS: ${{ inputs.ns }}
+        run: |
+          : > zonefile.txt
+          while read -r n; do
+            case "$n" in ''|\#*) continue;; esac
+            for t in A AAAA CNAME MX TXT SRV CAA; do
+              dig +noall +answer +norec +nocrypto "$n" $t @"$NS" 2>/dev/null | awk -v n="$n." -v t="$t" '$1==n && $4==t'
+            done
+          done < "$NAMES" > raw.txt
+          # name<TAB>ttl<TAB>IN<TAB>type<TAB>data
+          awk 'BEGIN{OFS="\t"} {d=$5; for(i=6;i<=NF;i++) d=d" "$i; print $1,$2,$3,$4,d}' raw.txt | sort -u > zonefile.txt
+          echo "records: $(wc -l < zonefile.txt)"; cut -f4 zonefile.txt | sort | uniq -c
+      - name: Push to the reports branch
+        run: |
+          cp zonefile.txt /tmp/
+          git config user.name "report-bot"; git config user.email "report-bot@users.noreply.github.com"
+          git fetch -q --depth 1 origin reports && git checkout -q -B reports origin/reports
+          cp /tmp/zonefile.txt . && git add zonefile.txt && git commit -qm "zone file ${{ github.run_id }}" && git push -q origin HEAD:reports
