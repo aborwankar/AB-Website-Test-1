@@ -17,6 +17,12 @@ real_submit = os.environ.get("REAL_SUBMIT", "no").lower() == "yes"
 
 def test_form(page):
     """Fill the visible Ninja Forms form and submit it through the Web3Forms handler."""
+    snippet = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "wordpress", "dictummedia", "web3forms-snippet.html")
+    if page.query_selector(".nf-form-cont") and not page.evaluate("() => !!window.dmStaticForms") and os.path.exists(snippet):
+        import re as _re
+        body = _re.search(r"<script>(.*?)</script>", open(snippet, encoding="utf-8").read(), _re.S).group(1)
+        page.add_script_tag(content=body.replace("PASTE-WEB3FORMS-ACCESS-KEY", os.environ.get("W3F_KEY", "test-key")))
+        print("  form test: handler not on the page yet -> injected wordpress/dictummedia/web3forms-snippet.html")
     conts = [c for c in page.query_selector_all(".nf-form-cont") if c.is_visible()]
     print(f"  form test: {len(page.query_selector_all('.nf-form-cont'))} Ninja Forms forms, {len(conts)} visible;",
           "handler ready =", page.evaluate("() => !!window.dmStaticForms"),
@@ -37,7 +43,8 @@ def test_form(page):
             route.fulfill(status=200, content_type="application/json",
                           body=json.dumps({"success": True, "message": "mocked"}))
     page.route("https://api.web3forms.com/**", handle)
-    btn = form.query_selector(".submit-wrap input, .submit-container input, input[type=submit], button[type=submit], input[type=button]")
+    sel = ".submit-wrap input, .submit-container input, input[type=submit], button[type=submit], input[type=button]"
+    btn = form.query_selector(sel)
     if not btn:
         print("  form test: no submit button found")
         return
@@ -56,7 +63,7 @@ def test_form(page):
                    "Automated test from the static copy, please ignore." if el.evaluate("e => e.tagName") == "TEXTAREA" else
                    "Static Copy Test")
             el.fill(val)
-        btn.click(timeout=5000)                      # 2) filled submit
+        form.query_selector(sel).click(timeout=5000)  # 2) filled submit (Ninja Forms re-renders the button)
         page.wait_for_timeout(3000 if real_submit else 1500)
     except Exception as e:
         print("  form test: ERROR", str(e).splitlines()[0][:200])
