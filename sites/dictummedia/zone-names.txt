@@ -1,5 +1,5 @@
 # Every hostname in the dictummedia.com zone on ns3/ns4.777servers.com (cPanel, 12 Dec 2026, 148 records)
-# Used by dns-compare.yml. Add wp.dictummedia.com once it exists.
+# Used by dns-compare.yml. wp.* names added after the subdomain was created (172 records).
 dictummedia.com
 www.dictummedia.com
 default._domainkey.dictummedia.com
@@ -113,3 +113,21 @@ _acme-challenge.nazarutaro.dictummedia.com
 _acme-challenge.www.prenupindia.dictummedia.com
 _acme-challenge.prenupindia.dictummedia.com
 _dmarc.dictummedia.com
+wp.dictummedia.com
+www.wp.dictummedia.com
+default._domainkey.wp.dictummedia.com
+_carddav._tcp.wp.dictummedia.com
+cpcontacts.wp.dictummedia.com
+webmail.wp.dictummedia.com
+_caldavs._tcp.wp.dictummedia.com
+cpanel.wp.dictummedia.com
+webdisk.wp.dictummedia.com
+cpcalendars.wp.dictummedia.com
+_caldav._tcp.wp.dictummedia.com
+autodiscover.wp.dictummedia.com
+whm.wp.dictummedia.com
+_carddavs._tcp.wp.dictummedia.com
+_autodiscover._tcp.wp.dictummedia.com
+autoconfig.wp.dictummedia.com
+_acme-challenge.www.wp.dictummedia.com
+_acme-challenge.wp.dictummedia.com
