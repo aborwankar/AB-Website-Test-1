@@ -16,10 +16,18 @@ real_submit = os.environ.get("REAL_SUBMIT", "no").lower() == "yes"
 
 
 def test_form(page):
-    """Fill the first Ninja Forms form and submit it through the Web3Forms handler."""
-    if not page.query_selector(".nf-form-cont form"):
-        print("  form test: no Ninja Forms form on this page")
+    """Fill the visible Ninja Forms form and submit it through the Web3Forms handler."""
+    conts = [c for c in page.query_selector_all(".nf-form-cont") if c.is_visible()]
+    print(f"  form test: {len(page.query_selector_all('.nf-form-cont'))} Ninja Forms forms, {len(conts)} visible;",
+          "handler ready =", page.evaluate("() => !!window.dmStaticForms"),
+          "| nfForms:", page.evaluate("() => (window.nfForms||[]).map(f => f.id + ':' + (f.fields||[]).map(x => x.id + '/' + x.type + (x.required ? '*' : '')).join(','))"))
+    if not conts:
         return
+    form = conts[0]
+    form.scroll_into_view_if_needed()
+    print("  form markup:", form.evaluate("""c => [...c.querySelectorAll('input,textarea,select,button')].map(e =>
+        e.tagName + '[type=' + e.type + ' id=' + e.id + ' class=' + e.className + ' req=' + e.required + ' aria-req=' + e.getAttribute('aria-required') +
+        ' ph=' + (e.placeholder||'') + ' val=' + (e.value||'').slice(0,20) + ' vis=' + !!e.offsetParent + ' wrap=' + ((e.closest('[class*=-wrap]')||{}).className||'') + ']').join(' | ')"""))
     sent = []
     def handle(route):
         sent.append(route.request.post_data or "")
@@ -29,27 +37,29 @@ def test_form(page):
             route.fulfill(status=200, content_type="application/json",
                           body=json.dumps({"success": True, "message": "mocked"}))
     page.route("https://api.web3forms.com/**", handle)
-    form = page.query_selector(".nf-form-cont")
-    form.scroll_into_view_if_needed()
-    print("  form test: handler ready =", page.evaluate("() => !!window.dmStaticForms"))
-    # 1) empty submit must show errors and send nothing
-    page.click(".nf-form-cont .submit-wrap input, .nf-form-cont input[type=submit], .nf-form-cont button[type=submit]")
-    page.wait_for_timeout(800)
-    errs = page.eval_on_selector_all(".nf-form-cont .nf-error-msg, .nf-form-cont .nf-error", "els => els.filter(e => e.offsetParent).map(e => e.textContent.trim()).slice(0,6)")
-    print(f"  form test: empty submit -> errors shown {errs}, requests sent {len(sent)}")
-    # 2) filled submit
-    for el in page.query_selector_all(".nf-form-cont .nf-field-element input:not([type=button]):not([type=submit]):not([type=hidden]), .nf-form-cont .nf-field-element textarea"):
-        if not el.is_visible():
-            continue
-        t = (el.get_attribute("type") or "text").lower()
-        ph = (el.get_attribute("placeholder") or "").lower()
-        val = ("test@example.com" if t == "email" or "email" in ph else
-               "+91 90000 00000" if t == "tel" or "phone" in ph else
-               "Automated test from the static copy, please ignore." if el.evaluate("e => e.tagName") == "TEXTAREA" else
-               "Static Copy Test")
-        el.fill(val)
-    page.click(".nf-form-cont .submit-wrap input, .nf-form-cont input[type=submit], .nf-form-cont button[type=submit]")
-    page.wait_for_timeout(3000 if real_submit else 1200)
+    btn = form.query_selector(".submit-wrap input, .submit-container input, input[type=submit], button[type=submit], input[type=button]")
+    if not btn:
+        print("  form test: no submit button found")
+        return
+    try:
+        btn.click(timeout=5000)                      # 1) empty submit: errors, nothing sent
+        page.wait_for_timeout(800)
+        errs = form.evaluate("c => [...c.querySelectorAll('.nf-error-msg')].filter(e => e.offsetParent).map(e => e.textContent.trim()).slice(0,6)")
+        print(f"  form test: empty submit -> errors shown {errs}, requests sent {len(sent)}")
+        for el in form.query_selector_all(".nf-field-element input, .nf-field-element textarea"):
+            t = (el.get_attribute("type") or "text").lower()
+            if t in ("button", "submit", "hidden") or not el.is_visible():
+                continue
+            ph = (el.get_attribute("placeholder") or "").lower()
+            val = ("test@example.com" if t == "email" or "email" in ph else
+                   "+91 90000 00000" if t == "tel" or "phone" in ph else
+                   "Automated test from the static copy, please ignore." if el.evaluate("e => e.tagName") == "TEXTAREA" else
+                   "Static Copy Test")
+            el.fill(val)
+        btn.click(timeout=5000)                      # 2) filled submit
+        page.wait_for_timeout(3000 if real_submit else 1500)
+    except Exception as e:
+        print("  form test: ERROR", str(e).splitlines()[0][:200])
     print(f"  form test: filled submit -> requests sent {len(sent)} ({'REAL' if real_submit else 'mocked'})")
     for b in sent[:1]:
         try:
@@ -57,23 +67,10 @@ def test_form(page):
             print("    payload:", json.dumps(d)[:600])
         except ValueError:
             print("    payload:", b[:300])
-    msg = page.eval_on_selector_all(".nf-form-cont .nf-response-msg", "els => els.map(e => (e.offsetParent ? 'visible: ' : 'hidden: ') + e.textContent.trim())")
-    print("  form test: success message", msg, "| form hidden:", page.evaluate("() => { const f = document.querySelector('.nf-form-cont .nf-form-layout'); return f ? !f.offsetParent : null }"))
-    page.screenshot(path="shot-form.png", full_page=False)
+    print("  form test: response", form.evaluate("c => [...c.querySelectorAll('.nf-response-msg')].map(e => (e.offsetParent ? 'visible: ' : 'hidden: ') + e.textContent.trim())"),
+          "| form hidden:", form.evaluate("c => { const f = c.querySelector('.nf-form-layout'); return f ? !f.offsetParent : null }"))
+    form.screenshot(path="shot-form.png")
 
-PROBE = """() => ({
-  dropCapWidgets: document.querySelectorAll('.elementor-drop-cap-yes').length,
-  dropCapsRendered: document.querySelectorAll('.elementor-drop-cap').length,
-  elementorFrontend: typeof window.elementorFrontend !== 'undefined',
-  elementorReady: !!(window.elementorFrontend && window.elementorFrontend.elementsHandler),
-  title: document.title,
-  canonical: (document.querySelector('link[rel=canonical]')||{}).href || null,
-  metaRobots: (document.querySelector('meta[name=robots]')||{}).content || null,
-  metaDescription: ((document.querySelector('meta[name=description]')||{}).content || '').slice(0, 80),
-  schemaTypes: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => {
-    try { const j = JSON.parse(s.textContent); const g = j['@graph'] || [j];
-          return g.map(x => x['@type']).flat().join(','); } catch (e) { return 'unparseable'; } }),
-})"""
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
