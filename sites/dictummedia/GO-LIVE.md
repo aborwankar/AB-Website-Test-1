@@ -1,84 +1,97 @@
-# dictummedia.com → Cloudflare Pages: go-live runbook
+# dictummedia.com → Cloudflare Pages: migration record
 
-Current state (12 Dec 2026, from `dns-report.yml`):
-- Registrar Hostinger, **DNS at the host**: `ns3.777servers.com` / `ns4.777servers.com` (Hostinger DNS is not in use).
-- Server IP `103.14.121.95` (also `103.14.120.119` in SPF). Server hostname (reverse DNS):
-  `ns3-777m.333servers.com` → fallback cPanel `https://ns3-777m.333servers.com:2083` (ask the host to confirm).
-- The .com registry caches the NS delegation for **2 days** (TTL 172800, can't be lowered). That is why some
-  providers kept the old nameservers last time → step E below.
+Done on **Saturday 12 Dec 2026** (times IST). Status: **live and complete.**
+WordPress (Elementor) is the editor at **wp.dictummedia.com**; visitors get a static
+copy on **Cloudflare Pages** at **dictummedia.com**. Email stays on the cPanel server.
 
-## Records Cloudflare must have (compare with your Zone Editor export line by line)
+## How it fits together now
 
-All **DNS only (grey cloud)**, value `103.14.121.95` unless shown. TTL: Auto is fine.
-
-| Type | Name | Value |
-|---|---|---|
-| MX | @ | `0 mail.dictummedia.com` |
-| TXT | @ | `v=spf1 ip4:103.14.120.119 ip4:103.14.121.95 +a +mx +include:websitewelcome.com +include:sender.zoho-books.in ~all` |
-| TXT | @ | `google-site-verification=y8Q_KEb3bQiMrcZ4CFXj0W-DkWxX6_9EP-ni1fO7Jdg` |
-| TXT | @ | `zoho-verification=zb71799434.zmverify.zoho.in` |
-| TXT | default._domainkey | `v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAudc6EHgM…L9wIDAQAB;` (full key from the export; must match exactly) |
-| TXT | _dmarc | `v=DMARC1; p=none;` |
-| A | mail, webmail, cpanel, whm, webdisk, cpcalendars, cpcontacts, autodiscover, autoconfig, ftp | 103.14.121.95 |
-| CNAME | imap, pop, smtp | `mail.dictummedia.com` |
-| A | **wp** (new, step 2) | 103.14.121.95 |
-| A | borwankarlaw, www.borwankarlaw, prenupindia, www.prenupindia, bobokart, www.bobokart, ankurborwankar, www.ankurborwankar | 103.14.121.95 (cPanel addon-domain hostnames) |
-| TXT | borwankarlaw, prenupindia, bobokart, ankurborwankar | `v=spf1 ip4:103.14.120.119 ip4:103.14.121.95 +a +mx +ip4:119.18.49.66 ~all` |
-| SRV | _autodiscover._tcp | `0 0 443 cpanelemaildiscovery.cpanel.net` |
-| SRV | _caldav._tcp / _carddav._tcp | `0 0 2079 …` ⚠ see note |
-| SRV | _caldavs._tcp / _carddavs._tcp | `0 0 2080 …` ⚠ see note |
-| TXT | _acme-challenge, _cpanel-dcv-test-record | copy as exported (AutoSSL leftovers, harmless) |
-
-⚠ The four CalDAV/CardDAV SRV records point at `dictummedia.com`, which will become Cloudflare. Cloudflare
-does not pass ports 2079/2080, so set their target to **`mail.dictummedia.com`** (same server). This is the only
-mail-related value that changes; it only matters if anyone syncs cPanel calendars/contacts.
-
-Not in Cloudflare's DNS list: `@` and `www`. Pages creates those when you add the custom domains (step C).
-Anything in your export that's missing from this table: add it as-is, grey cloud.
-
-## The day before
-1. cPanel → Zone Editor (dictummedia.com): set TTL **300** on @, www, mail, MX, SPF, DKIM, DMARC, autodiscover, autoconfig.
-2. Send and receive a test email on contact@dictummedia.com (from Gmail and back). Note the time.
-
-## Go-live (in this order)
-**A. Move WordPress to wp.** (you enable Easy MCP Privileged tools, I run, you disable and reconnect at wp.)
 ```
-wp search-replace 'http://sh118.global.temp.domains/~dictumme'  'https://dictummedia.com' --all-tables
-wp search-replace 'https://sh118.global.temp.domains/~dictumme' 'https://dictummedia.com' --all-tables
-wp search-replace 'http:\/\/sh118.global.temp.domains\/~dictumme' 'https:\/\/dictummedia.com' --all-tables
-wp search-replace '@sh118.global.temp.domains' '@dictummedia.com' --all-tables
-wp search-replace 'https://dictummedia.com'   'https://wp.dictummedia.com'   --all-tables
-wp search-replace 'https:\/\/dictummedia.com' 'https:\/\/wp.dictummedia.com' --all-tables
+Edit in Elementor at wp.dictummedia.com (cPanel server 103.14.121.95)
+   └─ publish/update → WPCode snippet "Static site deploy trigger - By Claude" (ID 5878)
+        └─ 2 min later: clears Elementor + WP-Optimize caches, sends repository_dispatch
+             (client_payload.site = dictummedia) to GitHub aborwankar/AB-Website-Test-1
+             └─ deploy.yml: scripts/mirror.py crawls wp.dictummedia.com, rewrites links to
+                https://dictummedia.com, deploys to Pages project "dictummedia" (≈5 min)
 ```
-(dry run first each time. Line 4 fixes the broken contact@/careers@/legal@ addresses. Lines 5–6 use `https://`, so
-email addresses such as contact@dictummedia.com stay the same). Then clear Elementor + WP-Optimize caches.
 
-**B. .htaccess.** Paste at the top of `public_html/.htaccess` (affects only wp.dictummedia.com):
-```apache
-# BEGIN wp.dictummedia.com noindex
-<IfModule mod_headers.c>
-  <If "%{HTTP_HOST} == 'wp.dictummedia.com'">
-    Header always set X-Robots-Tag "noindex, nofollow"
-  </If>
-</IfModule>
-# END wp.dictummedia.com noindex
-```
-Then check that borwankarlaw.com, prenupindia.com and wp.ankurborwankar.com still load.
+| Thing | Value |
+|---|---|
+| Static site | https://dictummedia.com (Pages project `dictummedia`, also dictummedia.pages.dev) |
+| www | Pages custom domain + Redirect Rule "Redirect from WWW to root" → https://dictummedia.com/${1}, 301, keeps query string |
+| WordPress | https://wp.dictummedia.com (document root `public_html`, sends `X-Robots-Tag: noindex, nofollow`) |
+| cPanel | **https://mail.dictummedia.com:2083** (dictummedia.com:2083 now hits Cloudflare). Server hostname (reverse DNS): `ns3-777m.333servers.com`, not yet confirmed with the host |
+| DNS | Cloudflare, nameservers **gemma.ns.cloudflare.com / lee.ns.cloudflare.com** (registrar Hostinger). Old: ns3/ns4.777servers.com |
+| Email | Unchanged: MX `0 mail.dictummedia.com` → 103.14.121.95; SPF, DKIM, DMARC copied 1:1; send/receive tested after the switch |
+| Forms | Ninja Forms markup kept; on the static site the WPCode HTML snippet "Web3Forms for static site - By Claude" (ID 5877) sends entries to Web3Forms (key for contact@dictummedia.com) |
+| Chat | Zoho SalesIQ via WPCode snippet 5736 (loads on first interaction); works on dictummedia.com, not on pages.dev (Zoho is registered for dictummedia.com) |
+| Analytics | GA4 (WPCode 5876) + Cloudflare Web Analytics (automatic injection) |
+| Cloudflare extras | AI Crawl Control: nothing blocked, Bot Preference Sync **off** (own robots.txt wins); DMARC Management on (adds a Cloudflare `rua`, policy still `p=none`) |
 
-**C. Deploy + domains.** I flip the dictummedia defaults in `deploy.yml`/`check.yml` to
-`wp.dictummedia.com → https://dictummedia.com, noindex=false` and run the export. You: Pages project
-`dictummedia` → Custom domains → add `dictummedia.com` and `www.dictummedia.com`. Rules → Redirect Rules →
-`www.dictummedia.com/*` → `https://dictummedia.com/${1}`, 301, keep query string.
+## What was done, in order
 
-**D. Nameservers.** First check the Cloudflare DNS list against your export one last time (all grey except @/www).
-Then Hostinger → Domains → dictummedia.com → Nameservers → Cloudflare's two nameservers.
+1. **Inventory** (via the Easy MCP connector): 14 published pages, 2 Ninja Forms (Contact #3,
+   Ukraine #4), 23 Rank Math redirects, 7 WPCode snippets, 22 active plugins.
+   Found a live bug: an old search-replace had swapped the domain for the temporary host
+   `sh118.global.temp.domains/~dictumme` (email links, Privacy Policy, Ukraine form recipient,
+   every Rank Math redirect target).
+2. **Pipeline**: added a `site` input to the workflows (`ankurborwankar` stays default),
+   `sites/dictummedia/` (redirects.txt, robots.txt, extra-urls.txt), mirror.py options
+   `--site-dir`, `--replace OLD=NEW`, `--min-files` (refuses to deploy a tiny/firewalled
+   crawl), a `<meta name="static-export">` marker, longer plugin-zip downloads.
+   New workflows: `dns-report.yml`, `dns-compare.yml`, `dns-zonefile.yml`.
+3. **TTLs** lowered to 300 on @, www, mail, MX, SPF, DKIM, DMARC, autodiscover, autoconfig
+   (09:13) through cPanel's API in the browser; values verified unchanged.
+4. **wp.dictummedia.com** created in cPanel → `public_html`; AutoSSL issued its certificate
+   at once. cPanel also added 24 standard records for it.
+5. **Forms**: Web3Forms snippet written to take over the Ninja Forms submit button only on
+   the static copy; tested with a real entry from Chrome (GitHub's runner is blocked by
+   Web3Forms' bot protection, so automated checks simulate the send).
+6. **Deploy trigger** (WPCode 5878) + `AB_STATIC_GH_REPO/TOKEN` in wp-config. Note: saving a
+   WPCode snippet also triggers an export. `DISABLE_WP_CRON` is on but a server cron runs it.
+7. **Cloudflare zone** added (Free). The zone file was built from the host nameserver's
+   answers (dns-zonefile.yml), checksum-matched against cPanel (169 records), uploaded,
+   then all 76 A/CNAME records bulk-set to **DNS only**. `dns-compare.yml`: 167 identical,
+   **0 differences**.
+8. **Go-live** (from 10:36):
+   - A. UpdraftPlus DB backup; privileged search-replace (two runs, each approved in wp-admin):
+     `@sh118.global.temp.domains` → `@dictummedia.com` (156 replacements), then one regex run
+     turning `https://dictummedia.com` and the temp host (plain and JSON-escaped) into
+     `https://wp.dictummedia.com`. First attempt hit "Bad Gateway" and nothing ran; approvals
+     then had to be renewed. Privileged tool switched off again afterwards.
+   - B. `.htaccess` block (top of public_html, only for Host wp.dictummedia.com):
+     `Header always set X-Robots-Tag "noindex, nofollow"` inside `<If "%{HTTP_HOST} == 'wp.dictummedia.com'">`.
+   - C. Live export (wp. → dictummedia.com, indexable).
+   - D. Nameservers changed at Hostinger; zone active within minutes.
+   - Then: four CalDAV/CardDAV SRV records (root) pointed at mail.dictummedia.com (Cloudflare
+     doesn't pass ports 2079/2080); Pages custom domains added (Cloudflare replaced the @ A
+     and www CNAME with proxied CNAMEs to dictummedia.pages.dev); www→root Redirect Rule.
+   - E. Old cPanel zone: @ A changed to Cloudflare's 104.21.21.137 + 172.67.199.23 (TTL 300)
+     for resolvers still asking the old nameservers (registry NS TTL is 2 days).
+9. **Checks after go-live**: 0 console errors, canonical/schema/robots/sitemaps OK, form works,
+   Zoho works, email works. PageSpeed (Google): static 100 mobile / 99 desktop; WordPress at
+   wp. 100 / 98 with warm cache (5.6 s server response when its cache is cold).
 
-**E. Old zone, for resolvers that still ask the old nameservers.** cPanel Zone Editor (dictummedia.com): change only
-the `@` A record (and `www` if it's an A record) to the two Cloudflare IPv4 addresses that
-`dig dictummedia.com @<cloudflare-ns>` returns (I'll give you them), TTL 300. Leave mail, cpanel, wp and every other record alone.
+## Problems hit and how they were solved
 
-**After:** test email again (send + receive), I run `dns-report.yml` and `check.yml`, then Search Console sitemap,
-Cloudflare Web Analytics, AI Crawl Control, DMARC Management.
+| Problem | Fix |
+|---|---|
+| Plugin on-demand JS chunks (Elementor, Ninja Forms) 404 on the copy | mirror.py downloads them from WordPress.org; first try failed on all plugins (timeouts) → 180 s timeout, 3 retries, logged status |
+| A crawl saved only 6 files (host firewall served a challenge page to GitHub) and was deployed | `--min-files 100` guard: the run fails and nothing is deployed |
+| Ninja Forms renders a second form copy per page (`nf-form-3_1-cont`) and its honeypot sits outside the field wrappers | Handler matches `[\d_]+` ids and reads `input.nf-field-hp` |
+| Browser tool output blocked for DKIM/`v=…` text | Encoded `=`/`;` for transport; in the end built the zone file from DNS answers instead and compared checksums |
+| Cloudflare's dashboard API refuses writes without its session token | Did bulk changes through the dashboard's own bulk edit instead |
+| Pages refuses a custom domain while the zone is pending | Order became: nameservers first, then custom domains |
+| First export after the move lacked image lazy-loading (no visitor data for the new wp. URL yet), mobile Lighthouse 71–78 | Re-export → PageSpeed mobile 100 |
+| URL-encoded wp. addresses in oEmbed `<link>` tags | Added `https%3A%2F%2Fwp.dictummedia.com` to the export's replace list |
+| Closing the Claude browser tab logged cPanel out | Keep the cPanel tab open while working |
 
-Expected and harmless: AutoSSL warnings for dictummedia.com / www (they're now served by Cloudflare). wp. and mail.
-must keep renewing (they still point at the server, so HTTP validation works).
+## Leftovers / later
+
+- Search Console: remove 5 old 2020 sitemaps that error (`sitemap.xml`, `sitemap-1.xml`,
+  `news-sitemap.xml`, `video-sitemap-1.xml`, `image-sitemap-1.xml`); `/404-2/` page is in the
+  sitemap but returns 404 (noindex it in Rank Math); validate the `/customers/` 404 fix.
+- DMARC: read Cloudflare's reports after a few days; tighten `p=none` only when all senders pass.
+- Plugins: HFCM, Image Prioritizer, Embed Optimizer deleted; Optimization Detective inactive.
+  Vibe AI (WPVibe) to be removed (revoke its Application Password first).
+- The old zone on ns3/ns4.777servers.com stays as it is (cPanel still uses it for AutoSSL/mail).
