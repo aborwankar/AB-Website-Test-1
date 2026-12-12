@@ -1,0 +1,86 @@
+name: DNS and HTTP report
+
+# Read-only: looks up DNS records (registry delegation, each authoritative
+# nameserver and public resolvers) and HTTP/TLS details, then pushes
+# dns-report.txt to the "reports" branch. Changes nothing anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      domains:
+        description: "Domains, space-separated"
+        default: "dictummedia.com borwankarlaw.com prenupindia.com ankurborwankar.com"
+      look_for:
+        description: "Text to search for in the other domains' records"
+        default: "dictummedia"
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect
+        env:
+          DOMAINS: ${{ inputs.domains }}
+          LOOK_FOR: ${{ inputs.look_for }}
+        run: |
+          sudo apt-get install -y -qq dnsutils >/dev/null 2>&1 || true
+          OUT=dns-report.txt; : > $OUT
+          NAMES="@ www mail webmail cpanel whm webdisk cpcalendars cpcontacts autodiscover autoconfig ftp smtp imap pop pop3 wp default._domainkey _dmarc _domainconnect _mta-sts _smtp._tls"
+          SRV="_autodiscover._tcp _caldav._tcp _caldavs._tcp _carddav._tcp _carddavs._tcp _imap._tcp _imaps._tcp _pop3._tcp _pop3s._tcp _submission._tcp _submissions._tcp"
+          TYPES="A AAAA CNAME MX TXT CAA"
+          q() { dig +noall +answer +nottlid "$@" 2>/dev/null; }
+          for d in $DOMAINS; do
+            echo "################ $d  ($(date -u))" >> $OUT
+            tld="${d##*.}"
+            echo "== delegation at the .$tld registry (what the registrar has set)" >> $OUT
+            reg=$(dig +short NS "$tld." | head -1)
+            dig +norec +noall +authority +additional NS "$d" @"$reg" >> $OUT 2>&1
+            NS=$(dig +short NS "$d" | sed 's/\.$//')
+            echo "== NS via public resolver: $NS" >> $OUT
+            echo "== SOA: $(dig +short SOA $d)" >> $OUT
+            for ns in $NS; do
+              echo "---- records answered by $ns (with TTLs)" >> $OUT
+              for n in $NAMES; do
+                fq=$([ "$n" = "@" ] && echo "$d" || echo "$n.$d")
+                for t in $TYPES; do dig +noall +answer +norec "$fq" $t @"$ns" 2>/dev/null; done
+              done | sort -u >> $OUT
+              for s in $SRV; do dig +noall +answer +norec "$s.$d" SRV @"$ns" 2>/dev/null; done | sort -u >> $OUT
+              echo "---- zone transfer attempt (usually refused)" >> $OUT
+              dig +noall +answer AXFR "$d" @"$ns" 2>&1 | head -80 >> $OUT
+            done
+            echo "---- same names via 1.1.1.1 and 8.8.8.8 (what visitors see)" >> $OUT
+            for r in 1.1.1.1 8.8.8.8; do
+              for n in @ www mail wp; do
+                fq=$([ "$n" = "@" ] && echo "$d" || echo "$n.$d")
+                echo "  @$r $fq A: $(dig +short $fq A @$r | tr '\n' ' ')" >> $OUT
+              done
+            done
+            echo "---- HTTP" >> $OUT
+            for h in "$d" "www.$d" "wp.$d" "mail.$d" "webmail.$d" "cpanel.$d"; do
+              echo "  https://$h -> $(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url} ip=%{remote_ip}' https://$h/ 2>&1)" >> $OUT
+              echo | timeout 10 openssl s_client -servername $h -connect $h:443 2>/dev/null | openssl x509 -noout -subject -enddate -ext subjectAltName 2>/dev/null | tr '\n' ' ' | sed 's/^/     cert: /' >> $OUT; echo >> $OUT
+            done
+            echo "  server header: $(curl -sI -m 15 https://$d/ | grep -iE '^(server|x-powered-by|cf-ray|x-litespeed|location):' | tr '\r\n' '  ')" >> $OUT
+            echo "---- mail ports on MX hosts" >> $OUT
+            for mx in $(dig +short MX $d | awk '{print $2}'); do
+              for p in 25 465 587 993 995; do
+                timeout 5 bash -c "</dev/tcp/$mx/$p" 2>/dev/null && echo "  $mx:$p open" >> $OUT || echo "  $mx:$p closed/filtered" >> $OUT
+              done
+            done
+            echo >> $OUT
+          done
+          echo "################ references to '$LOOK_FOR'" >> $OUT
+          grep -n -i "$LOOK_FOR" $OUT | grep -v "^.*################" | grep -iv "^[0-9]*:$LOOK_FOR\." | head -100 >> $OUT || true
+          cat $OUT
+      - name: Push report to the reports branch
+        run: |
+          cp dns-report.txt /tmp/
+          git config user.name "report-bot"; git config user.email "report-bot@users.noreply.github.com"
+          git checkout --orphan reports-tmp
+          git rm -rq --cached . ; rm -rf ./*
+          cp /tmp/dns-report.txt .
+          git add dns-report.txt && git commit -qm "dns report ${{ github.run_id }}" && git push -f origin HEAD:reports

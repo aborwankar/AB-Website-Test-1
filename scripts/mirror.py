@@ -70,7 +70,7 @@ def log(*a):
 
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
-                 plugin_zip_base="https://downloads.wordpress.org/plugin/"):
+                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=()):
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
         if p.scheme not in ("http", "https") or not p.netloc:
@@ -103,6 +103,15 @@ class Exporter:
         self.reason_examples = {}  # reason -> first few URLs
         self.plugin_versions = {}  # plugin slug -> {versions seen in ?ver=}
         self.plugin_zip_base = plugin_zip_base.rstrip("/") + "/"
+        # Folder holding this site's redirects.txt and robots.txt (default: scripts/)
+        self.site_dir = site_dir or os.path.dirname(os.path.abspath(__file__))
+        # OLD=NEW text fixes applied to every text file before links are read
+        # (e.g. an old temporary host left behind in the content). Also JSON-escaped.
+        self.replaces = []
+        for old, new in replaces:
+            self.replaces.append((old, new))
+            if "/" in old:
+                self.replaces.append((old.replace("/", "\\/"), new.replace("/", "\\/")))
 
     # ---------- URL helpers ----------
 
@@ -275,10 +284,15 @@ class Exporter:
         links = []
         if kind != "binary":
             text = body.decode("utf-8", errors="replace")
+            for old, new in self.replaces:
+                text = text.replace(old, new)
             links = self.extract(text, url, kind)
             keep_absolute = kind == "xml" or url.endswith("/robots.txt")
             if not (keep_absolute and self.target == ""):
                 text = self.rewrite(text)
+            if kind == "html":
+                # Lets scripts tell the static copy from WordPress (e.g. the form handler)
+                text = re.sub(r"(<head(?:\s[^>]*)?>)", r'\1<meta name="static-export" content="1">', text, count=1, flags=re.I)
             body = text.encode("utf-8")
 
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -416,26 +430,26 @@ class Exporter:
     def write_extras(self):
         lines = []
         # Hand-kept redirects (e.g. copied from Rank Math) come first so they win.
-        manual = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redirects.txt")
+        manual = os.path.join(self.site_dir, "redirects.txt")
         if os.path.exists(manual):
             with open(manual, encoding="utf-8") as f:
                 for ln in f:
                     ln = ln.strip()
                     if ln and not ln.startswith("#"):
                         lines.append(ln)
-            log(f"Redirects from scripts/redirects.txt: {len(lines)}")
+            log(f"Redirects from {manual}: {len(lines)}")
         taken = {ln.split()[0] for ln in lines}
         lines += [f"{a} {b} 301" for a, b in sorted(self.redirects.items())
                   if a != b and a not in taken]
         if lines:
             with open(os.path.join(self.out, "_redirects"), "w", encoding="utf-8") as f:
                 f.write("\n".join(lines[:2000]) + "\n")
-        robots = os.path.join(os.path.dirname(os.path.abspath(__file__)), "robots.txt")
+        robots = os.path.join(self.site_dir, "robots.txt")
         if os.path.exists(robots):  # hand-kept robots.txt (content signals) replaces WordPress's
             with open(robots, encoding="utf-8") as src, \
                  open(os.path.join(self.out, "robots.txt"), "w", encoding="utf-8") as dst:
                 dst.write(src.read())
-            log("robots.txt: using scripts/robots.txt")
+            log(f"robots.txt: using {robots}")
         # Browser caching. Theme/plugin/core files keep their ?ver= in links, so a new
         # version gets a new URL. Elementor's per-page CSS is left on Cloudflare's default.
         month = "  Cache-Control: public, max-age=2592000\n"
@@ -478,18 +492,31 @@ def main():
     ap.add_argument("--target", default="", help="Address links should point to; empty = root-relative")
     ap.add_argument("--out", default="site")
     ap.add_argument("--noindex", default="true", help="true = add X-Robots-Tag: noindex (test deploys)")
-    ap.add_argument("--extra", default="scripts/extra-urls.txt", help="File of extra paths/URLs to fetch")
+    ap.add_argument("--site-dir", default="", help="Folder with this site's redirects.txt, robots.txt, extra-urls.txt (default scripts/)")
+    ap.add_argument("--extra", default="", help="File of extra paths/URLs to fetch (default <site-dir>/extra-urls.txt)")
+    ap.add_argument("--replace", action="append", default=[], metavar="OLD=NEW",
+                    help="Fix text before crawling, e.g. an old host left in the content (repeatable)")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
     ap.add_argument("--plugin-zip-base", default="https://downloads.wordpress.org/plugin/",
                     help="Where to download official plugin zips for on-demand script chunks")
     a = ap.parse_args()
 
+    site_dir = os.path.abspath(a.site_dir) if a.site_dir else os.path.dirname(os.path.abspath(__file__))
+    extra_file = a.extra or os.path.join(site_dir, "extra-urls.txt")
     extra = []
-    if os.path.exists(a.extra):
-        with open(a.extra, encoding="utf-8") as f:
+    if os.path.exists(extra_file):
+        with open(extra_file, encoding="utf-8") as f:
             extra = [l.strip() for l in f if l.strip() and not l.lstrip().startswith("#")]
+    replaces = []
+    for r in a.replace:
+        if "=" not in r:
+            sys.exit(f"--replace needs OLD=NEW, got {r!r}")
+        old, new = r.split("=", 1)
+        if old:
+            replaces.append((old, new))
 
-    Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes, a.plugin_zip_base).run()
+    Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
+             a.plugin_zip_base, site_dir, replaces).run()
 
 
 if __name__ == "__main__":

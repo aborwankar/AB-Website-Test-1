@@ -7,8 +7,17 @@ on:
         description: "Page path to compare, e.g. / or /about/"
         default: "/"
       site:
-        description: "Live site to inspect (blank = this site's WordPress)"
+        description: "Which site: ankurborwankar or dictummedia"
+        default: "ankurborwankar"
+      live:
+        description: "Override: live site to inspect (blank = site default)"
         default: ""
+      copy:
+        description: "Override: static copy (blank = https://<project>.pages.dev)"
+        default: ""
+      real_submit:
+        description: "yes = really send one test form submission from the copy (default: mocked)"
+        default: "no"
 
 permissions:
   contents: write
@@ -27,7 +36,22 @@ jobs:
           pip install playwright==1.49.1
           python -m playwright install --with-deps chromium
       - name: Compare
-        run: python3 -I scripts/check_page.py "${{ inputs.site || vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}" "${{ inputs.path }}" "https://${{ vars.PAGES_PROJECT || 'ankurborwankar' }}.pages.dev"
+        env:
+          SITE: ${{ inputs.site || 'ankurborwankar' }}
+          IN_LIVE: ${{ inputs.live }}
+          IN_COPY: ${{ inputs.copy }}
+          PAGE_PATH: ${{ inputs.path }}
+          REAL_SUBMIT: ${{ inputs.real_submit }}
+        run: |
+          case "$SITE" in
+            ankurborwankar) LIVE="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"; COPY="https://${{ vars.PAGES_PROJECT || 'ankurborwankar' }}.pages.dev"; LEAK="wp.ankurborwankar.com" ;;
+            # GO-LIVE: LIVE becomes https://wp.dictummedia.com
+            dictummedia) LIVE="https://dictummedia.com"; COPY="https://dictummedia.pages.dev"; LEAK="sh118.global.temp.domains" ;;
+            *) echo "Unknown site: $SITE"; exit 1 ;;
+          esac
+          [ -n "$IN_LIVE" ] && LIVE="$IN_LIVE"
+          [ -n "$IN_COPY" ] && COPY="$IN_COPY"
+          python3 -I scripts/check_page.py "$LIVE" "$PAGE_PATH" "$COPY" "$LEAK"
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4

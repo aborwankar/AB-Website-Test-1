@@ -55,3 +55,22 @@ repository **variables**: `SOURCE_URL=https://wp.ankurborwankar.com`,
 - The contact form (Ninja Forms) can't submit on a static site — needs a replacement.
 - Search, comments and logged-in features don't work.
 - Free plan: 20,000 files per site, 25 MiB per file, 500 builds a month.
+
+## Second site: dictummedia.com
+
+Same pipeline, chosen with the `site` input (`ankurborwankar` is the default, so
+existing triggers are unchanged). dictummedia's settings are written in the
+workflows themselves (repo variables belong to ankurborwankar):
+
+- `deploy.yml` — `site=dictummedia`: Pages project `dictummedia`, redirects and
+  robots from `sites/dictummedia/`. Optional `source` / `target` / `noindex`
+  overrides (`target=relative` = root-relative links). WordPress triggers it with
+  `client_payload.site = dictummedia` (`wordpress/dictummedia/trigger-snippet.php`).
+- `check.yml` — `site=dictummedia` compares the live site with dictummedia.pages.dev
+  and tests the contact form (mocked; `real_submit=yes` sends one real entry).
+- `dns-report.yml` — read-only DNS/HTTP/TLS report pushed to the `reports` branch.
+- Forms: `wordpress/dictummedia/web3forms-snippet.html` sends Ninja Forms entries
+  to Web3Forms on the static copy only.
+
+Dispatch from the command line (GraphQL is blocked, so use REST):
+`gh api -X POST repos/aborwankar/AB-Website-Test-1/actions/workflows/deploy.yml/dispatches -f ref=main -f 'inputs[site]=dictummedia'`

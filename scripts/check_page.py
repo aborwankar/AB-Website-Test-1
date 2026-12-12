@@ -2,12 +2,64 @@
 """
 Compare a page on the live WordPress site with the same page on the static copy:
 drop caps rendered, failed requests and console errors. Used by check.yml.
-Usage: python3 scripts/check_page.py https://live.example /path/ https://copy.pages.dev
+Usage: python3 scripts/check_page.py https://live.example /path/ https://copy.pages.dev [leak-host]
+On the copy it also tests any Ninja Forms form (Web3Forms handler): mocked unless REAL_SUBMIT=yes.
 """
+import json
+import os
 import sys
 from playwright.sync_api import sync_playwright
 
 live, path, copy = sys.argv[1].rstrip("/"), sys.argv[2], sys.argv[3].rstrip("/")
+leak = sys.argv[4] if len(sys.argv) > 4 else "wp.ankurborwankar.com"
+real_submit = os.environ.get("REAL_SUBMIT", "no").lower() == "yes"
+
+
+def test_form(page):
+    """Fill the first Ninja Forms form and submit it through the Web3Forms handler."""
+    if not page.query_selector(".nf-form-cont form"):
+        print("  form test: no Ninja Forms form on this page")
+        return
+    sent = []
+    def handle(route):
+        sent.append(route.request.post_data or "")
+        if real_submit:
+            route.continue_()
+        else:
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps({"success": True, "message": "mocked"}))
+    page.route("https://api.web3forms.com/**", handle)
+    form = page.query_selector(".nf-form-cont")
+    form.scroll_into_view_if_needed()
+    print("  form test: handler ready =", page.evaluate("() => !!window.dmStaticForms"))
+    # 1) empty submit must show errors and send nothing
+    page.click(".nf-form-cont .submit-wrap input, .nf-form-cont input[type=submit], .nf-form-cont button[type=submit]")
+    page.wait_for_timeout(800)
+    errs = page.eval_on_selector_all(".nf-form-cont .nf-error-msg, .nf-form-cont .nf-error", "els => els.filter(e => e.offsetParent).map(e => e.textContent.trim()).slice(0,6)")
+    print(f"  form test: empty submit -> errors shown {errs}, requests sent {len(sent)}")
+    # 2) filled submit
+    for el in page.query_selector_all(".nf-form-cont .nf-field-element input:not([type=button]):not([type=submit]):not([type=hidden]), .nf-form-cont .nf-field-element textarea"):
+        if not el.is_visible():
+            continue
+        t = (el.get_attribute("type") or "text").lower()
+        ph = (el.get_attribute("placeholder") or "").lower()
+        val = ("test@example.com" if t == "email" or "email" in ph else
+               "+91 90000 00000" if t == "tel" or "phone" in ph else
+               "Automated test from the static copy, please ignore." if el.evaluate("e => e.tagName") == "TEXTAREA" else
+               "Static Copy Test")
+        el.fill(val)
+    page.click(".nf-form-cont .submit-wrap input, .nf-form-cont input[type=submit], .nf-form-cont button[type=submit]")
+    page.wait_for_timeout(3000 if real_submit else 1200)
+    print(f"  form test: filled submit -> requests sent {len(sent)} ({'REAL' if real_submit else 'mocked'})")
+    for b in sent[:1]:
+        try:
+            d = json.loads(b); d["access_key"] = (d.get("access_key") or "")[:6] + "..."
+            print("    payload:", json.dumps(d)[:600])
+        except ValueError:
+            print("    payload:", b[:300])
+    msg = page.eval_on_selector_all(".nf-form-cont .nf-response-msg", "els => els.map(e => (e.offsetParent ? 'visible: ' : 'hidden: ') + e.textContent.trim())")
+    print("  form test: success message", msg, "| form hidden:", page.evaluate("() => { const f = document.querySelector('.nf-form-cont .nf-form-layout'); return f ? !f.offsetParent : null }"))
+    page.screenshot(path="shot-form.png", full_page=False)
 
 PROBE = """() => ({
   dropCapWidgets: document.querySelectorAll('.elementor-drop-cap-yes').length,
@@ -119,7 +171,9 @@ with sync_playwright() as p:
             print("  twitter:card tags:", page.eval_on_selector_all('meta[name="twitter:card"]', "els => els.map(e => e.content)"))
         if label == "COPY":
             h = page.content()
-            print("  'wp.ankurborwankar.com' mentions in copy:", h.count("wp.ankurborwankar.com"))
+            print(f"  '{leak}' mentions in copy:", h.count(leak))
+            print("  static-export marker:", 'name="static-export"' in h)
+            test_form(page)
             for extra in ("/robots.txt", "/sitemap_index.xml", "/page-sitemap.xml", "/post-sitemap.xml"):
                 r = page.request.get(base + extra)
                 print(f"  {extra}: {r.status} {r.headers.get('content-type','')}")

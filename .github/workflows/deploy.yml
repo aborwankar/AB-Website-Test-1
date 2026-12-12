@@ -1,42 +1,96 @@
 name: Export WordPress to Cloudflare Pages
 
 on:
-  # "Run workflow" button in the GitHub Actions tab
+  # "Run workflow" button in the GitHub Actions tab (or REST dispatch)
   workflow_dispatch:
-  # Triggered by WordPress when you publish or update content
+    inputs:
+      site:
+        description: "Which site to export"
+        type: choice
+        options: [ankurborwankar, dictummedia]
+        default: ankurborwankar
+      source:
+        description: "Override: WordPress address to crawl (blank = site default)"
+        default: ""
+      target:
+        description: "Override: address links point to; 'relative' = root-relative (blank = site default)"
+        default: ""
+      noindex:
+        description: "Override: true/false (blank = site default)"
+        default: ""
+  # Triggered by WordPress when you publish or update content.
+  # client_payload.site picks the site (no payload = ankurborwankar).
   repository_dispatch:
     types: [wordpress_publish]
 
-# If several publishes arrive close together, only the newest export runs
+# If several publishes arrive close together, only the newest export of that site runs
 concurrency:
-  group: static-export
+  group: static-export-${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
   cancel-in-progress: true
 
 jobs:
   export-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      # Set these under Settings -> Secrets and variables -> Actions -> Variables
-      SOURCE_URL: ${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}
-      TARGET_BASE: ${{ vars.TARGET_BASE || 'https://ankurborwankar.com' }}
-      PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'ankurborwankar' }}
-      NOINDEX: ${{ vars.NOINDEX || 'false' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Site settings
+        env:
+          SITE: ${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
+          IN_SOURCE: ${{ inputs.source }}
+          IN_TARGET: ${{ inputs.target }}
+          IN_NOINDEX: ${{ inputs.noindex }}
+        run: |
+          case "$SITE" in
+            ankurborwankar)
+              SOURCE_URL="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"
+              TARGET_BASE="${{ vars.TARGET_BASE || 'https://ankurborwankar.com' }}"
+              PAGES_PROJECT="${{ vars.PAGES_PROJECT || 'ankurborwankar' }}"
+              NOINDEX="${{ vars.NOINDEX || 'false' }}"
+              SITE_DIR="scripts"
+              REPLACES="" ;;
+            dictummedia)
+              # Defaults in this file on purpose (repo variables belong to ankurborwankar).
+              # PRE-LAUNCH: crawl the live WordPress, root-relative links, noindex on pages.dev.
+              # GO-LIVE: change to https://wp.dictummedia.com / https://dictummedia.com / false.
+              SOURCE_URL="https://dictummedia.com"
+              TARGET_BASE="relative"
+              PAGES_PROJECT="dictummedia"
+              NOINDEX="true"
+              SITE_DIR="sites/dictummedia"
+              # Old temporary host left in the content by a past search-replace
+              REPLACES="http://sh118.global.temp.domains/~dictumme=https://dictummedia.com|https://sh118.global.temp.domains/~dictumme=https://dictummedia.com|@sh118.global.temp.domains=@dictummedia.com" ;;
+            *) echo "Unknown site: $SITE"; exit 1 ;;
+          esac
+          [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"
+          [ -n "$IN_TARGET" ] && TARGET_BASE="$IN_TARGET"
+          [ -n "$IN_NOINDEX" ] && NOINDEX="$IN_NOINDEX"
+          [ "$TARGET_BASE" = "relative" ] && TARGET_BASE=""
+          {
+            echo "SITE=$SITE"; echo "SOURCE_URL=$SOURCE_URL"; echo "TARGET_BASE=$TARGET_BASE"
+            echo "PAGES_PROJECT=$PAGES_PROJECT"; echo "NOINDEX=$NOINDEX"; echo "SITE_DIR=$SITE_DIR"
+            echo "REPLACES=$REPLACES"
+          } >> "$GITHUB_ENV"
+          echo "Site $SITE: $SOURCE_URL -> '${TARGET_BASE:-root-relative}' on Pages project $PAGES_PROJECT (noindex=$NOINDEX)"
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Export the WordPress site to static files
-        run: python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site --noindex "$NOINDEX" --max-minutes 25
+        run: |
+          args=()
+          IFS='|' read -ra pairs <<< "$REPLACES"
+          for r in "${pairs[@]}"; do [ -n "$r" ] && args+=(--replace "$r"); done
+          python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
+            --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
 
       - name: Keep the export report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: export-report
+          name: export-report-${{ env.SITE }}
           path: site/.export-failures.txt
           if-no-files-found: ignore
 
