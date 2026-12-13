@@ -1,0 +1,4 @@
+# Redirects for borwankarlaw.com (static site), one per line:  /old-path/  /new-path/  301
+# Fill from Rank Math -> Redirections (active rules) on the Borwankar Law WordPress
+# (same as was done for ankurborwankar.com and dictummedia.com).
+# Cloudflare Pages reads these from _redirects. Wildcards: /old-folder/*  /new-folder/:splat  301
