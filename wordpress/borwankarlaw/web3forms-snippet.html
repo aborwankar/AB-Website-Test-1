@@ -1,0 +1,160 @@
+<!--
+  WPCode title: Web3Forms for static site - Borwankar Law - By Claude
+  Borwankar Law: Ninja Forms -> Web3Forms on the static site
+  WPCode: Add Snippet > HTML Snippet, Location "Site Wide Footer", Active.
+
+  The Ninja Forms forms stay exactly as designed (same markup and CSS). On the
+  static copy only (pages carry <meta name="static-export">, added by the export),
+  this script takes over the Submit button: it checks required fields the way
+  Ninja Forms does, sends the entry to Web3Forms, then shows the usual
+  "Thanks for contacting us!" message. On WordPress itself (wp.borwankarlaw.com)
+  Ninja Forms keeps working as before.
+
+  Two things to fill in below:
+  1. ACCESS_KEY - paste your Web3Forms access key (create it at web3forms.com for
+     contact@borwankarlaw.com; it is a public key, safe in page code). Web3Forms
+     emails the address the key was created for.
+  2. FORMS - the Ninja Forms form IDs used on the site (Ninja Forms dashboard, or
+     the nf-form-N-cont id in the page HTML), each with its email subject.
+-->
+<script>
+(function () {
+  var ACCESS_KEY = "PASTE-WEB3FORMS-ACCESS-KEY";
+  var FORMS = {
+    // Fill in the Ninja Forms form IDs for borwankarlaw.com, e.g.:
+    // "3": { subject: "Contact Submission: Borwankar Law" }
+  };
+  var DEFAULT_SUBJECT = "Contact Submission: Borwankar Law";
+  var SUCCESS = "Thanks for contacting us! We'll get back to you shortly.";
+  var MSG_REQUIRED = "This is a required field.";
+  var MSG_EMAIL = "Please enter a valid email address!";
+  var MSG_FAIL = "Sorry, your message could not be sent. Please email contact@borwankarlaw.com or call +91 92093 53870.";
+
+  if (!document.querySelector('meta[name="static-export"]')) return;   // WordPress: leave Ninja Forms alone
+  window.blStaticForms = true;
+
+  function formConfig(id) {
+    var list = window.nfForms || [];
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+    return null;
+  }
+  function fieldInfo(cont, cfg) {
+    var out = [];
+    var inputs = cont.querySelectorAll(".nf-field-element input, .nf-field-element textarea, .nf-field-element select");
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      var t = (el.type || "").toLowerCase();
+      if (t === "submit" || t === "button" || t === "hidden") continue;
+      var m = (el.id || "").match(/^nf-field-([\d_]+)$/);
+      var f = null;
+      if (m && cfg && cfg.fields) for (var j = 0; j < cfg.fields.length; j++) if (String(cfg.fields[j].id) === m[1]) f = cfg.fields[j];
+      var wrap = el.closest(".nf-field-container");
+      var labelEl = wrap && wrap.querySelector(".nf-field-label label");
+      var label = (el.placeholder || (f && f.label) || (labelEl && labelEl.textContent) || el.name || "Field").replace(/\s*\(optional\)\s*$/i, "").replace(/\*$/, "").trim();
+      var required = f ? (f.required === 1 || f.required === "1" || f.required === true) :
+                     (el.required || el.getAttribute("aria-required") === "true" || !!(wrap && wrap.querySelector(".ninja-forms-req-symbol")));
+      var type = (f && f.type) || t;
+      out.push({ el: el, wrap: wrap, label: label, required: required, type: type, hp: false });
+    }
+    var hp = cont.querySelector("input.nf-field-hp");          // Ninja Forms honeypot (outside the field wrappers)
+    if (hp) out.push({ el: hp, wrap: null, label: "hp", required: false, type: "hp", hp: true });
+    return out;
+  }
+  function setError(fi, msg) {
+    if (!fi.wrap) return;
+    var box = fi.wrap.querySelector(".nf-error-wrap");
+    if (!box) { box = document.createElement("div"); box.className = "nf-error-wrap nf-error"; fi.wrap.appendChild(box); }
+    box.innerHTML = msg ? '<div class="nf-error-msg nf-error-required-error">' + msg + "</div>" : "";
+    fi.wrap.classList.toggle("nf-error", !!msg);
+    fi.wrap.classList.toggle("nf-fail", !!msg);
+    fi.wrap.classList.toggle("nf-pass", !msg && !!fi.el.value);
+    fi.el.setAttribute("aria-invalid", msg ? "true" : "false");
+  }
+  function formError(cont, msg) {
+    var box = cont.querySelector(".nf-form-errors");
+    if (box) box.innerHTML = msg ? '<div class="nf-error-msg nf-error-field-errors">' + msg + "</div>" : "";
+  }
+  function validate(fields) {
+    var ok = true, first = null;
+    fields.forEach(function (fi) {
+      if (fi.hp) return;
+      var v = (fi.el.value || "").trim(), msg = "";
+      if (fi.required && !v) msg = MSG_REQUIRED;
+      else if (v && (fi.type === "email" || fi.el.type === "email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) msg = MSG_EMAIL;
+      setError(fi, msg);
+      if (msg) { ok = false; first = first || fi.el; }
+    });
+    if (first) first.focus();
+    return ok;
+  }
+  function send(cont, btn) {
+    var idm = (cont.id || "").match(/nf-form-([\d_]+)-cont/);
+    var id = idm ? idm[1] : "";                                  // "3", or "3_1" for a second copy on the page
+    var cfg = formConfig(id);
+    var base = id.split("_")[0];
+    var fields = fieldInfo(cont, cfg);
+    if (!validate(fields)) { formError(cont, "Please correct errors before submitting this form."); return; }
+    formError(cont, "");
+    var data = {
+      access_key: ACCESS_KEY,
+      subject: (FORMS[base] && FORMS[base].subject) || DEFAULT_SUBJECT,
+      from_name: "Borwankar Law website",
+      page: location.href,
+      botcheck: ""
+    };
+    fields.forEach(function (fi) {
+      var v = (fi.el.value || "").trim();
+      if (fi.hp) { data.botcheck = v; return; }
+      if (fi.type === "email" || fi.el.type === "email") data.email = v;
+      else if (fi.type === "firstname" || /name/i.test(fi.label) && !data.name) data.name = v;
+      data[fi.label] = v;
+    });
+    if (data.botcheck) return;                                  // honeypot filled: silently ignore
+    var label = btn ? btn.value : "";
+    if (btn) { btn.disabled = true; btn.value = "Processing"; }
+    fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(data)
+    }).then(function (r) { return r.json().catch(function () { return { success: r.ok }; }); })
+      .then(function (res) {
+        if (!res || !res.success) throw new Error((res && res.message) || "failed");
+        var msg = cont.querySelector(".nf-response-msg");
+        if (msg) { msg.innerHTML = "<p>" + SUCCESS + "</p>"; msg.style.display = "block"; }
+        fields.forEach(function (fi) { fi.el.value = ""; setError(fi, ""); });
+        var layout = cont.querySelector(".nf-form-layout");     // "hide form after submit", if set on the form
+        if (layout) layout.style.display = "none";
+        if (msg && msg.scrollIntoView) msg.scrollIntoView({ block: "center", behavior: "smooth" });
+      })
+      .catch(function () { formError(cont, MSG_FAIL); })
+      .then(function () { if (btn) { btn.disabled = false; btn.value = label; } });
+  }
+  function isSubmit(el) {
+    if (!el || !el.closest) return null;
+    var btn = el.closest(".nf-form-cont input[type=submit], .nf-form-cont input[type=button], .nf-form-cont button");
+    if (!btn) return null;
+    return (btn.closest(".submit-container, .submit-wrap") || btn.type === "submit") ? btn : null;
+  }
+  // Capture phase: runs before Ninja Forms' own handlers, which would post to admin-ajax.php
+  document.addEventListener("click", function (e) {
+    var btn = isSubmit(e.target);
+    if (!btn) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    send(btn.closest(".nf-form-cont"), btn);
+  }, true);
+  document.addEventListener("submit", function (e) {
+    var cont = e.target.closest && e.target.closest(".nf-form-cont");
+    if (!cont) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    send(cont, cont.querySelector(".submit-wrap input, input[type=submit]"));
+  }, true);
+  // Clear a field's error as soon as it is corrected
+  document.addEventListener("input", function (e) {
+    var wrap = e.target.closest && e.target.closest(".nf-form-cont .nf-field-container.nf-error");
+    if (wrap && e.target.value.trim()) {
+      wrap.classList.remove("nf-error", "nf-fail");
+      var box = wrap.querySelector(".nf-error-wrap"); if (box) box.innerHTML = "";
+    }
+  }, true);
+})();
+</script>
