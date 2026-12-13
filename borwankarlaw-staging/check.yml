@@ -1,0 +1,70 @@
+name: Compare live site with static copy
+
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Page path to compare, e.g. / or /about/"
+        default: "/"
+      site:
+        description: "Which site: ankurborwankar, dictummedia or borwankarlaw"
+        default: "ankurborwankar"
+      live:
+        description: "Override: live site to inspect (blank = site default)"
+        default: ""
+      copy:
+        description: "Override: static copy (blank = https://<project>.pages.dev)"
+        default: ""
+      real_submit:
+        description: "yes = really send one test form submission from the copy (default: mocked)"
+        default: "no"
+
+permissions:
+  contents: write
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install a headless browser
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+      - name: Compare
+        env:
+          SITE: ${{ inputs.site || 'ankurborwankar' }}
+          IN_LIVE: ${{ inputs.live }}
+          IN_COPY: ${{ inputs.copy }}
+          PAGE_PATH: ${{ inputs.path }}
+          REAL_SUBMIT: ${{ inputs.real_submit }}
+        run: |
+          case "$SITE" in
+            ankurborwankar) LIVE="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"; COPY="https://${{ vars.PAGES_PROJECT || 'ankurborwankar' }}.pages.dev"; LEAK="wp.ankurborwankar.com" ;;
+            dictummedia) LIVE="https://wp.dictummedia.com"; COPY="https://dictummedia.com"; LEAK="sh118.global.temp.domains" ;;
+            borwankarlaw) LIVE="https://borwankarlaw.com"; COPY="https://borwankarlaw.pages.dev"; LEAK="wp.borwankarlaw.com" ;;
+            *) echo "Unknown site: $SITE"; exit 1 ;;
+          esac
+          [ -n "$IN_LIVE" ] && LIVE="$IN_LIVE"
+          [ -n "$IN_COPY" ] && COPY="$IN_COPY"
+          python3 -I scripts/check_page.py "$LIVE" "$PAGE_PATH" "$COPY" "$LEAK"
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shot-*.png
+      - name: Push screenshots to the screens branch
+        if: always()
+        run: |
+          mkdir -p /tmp/shots && cp shot-*.png /tmp/shots/ 2>/dev/null || true
+          git config user.name "screenshot-bot"; git config user.email "screenshot-bot@users.noreply.github.com"
+          git fetch origin screens || true
+          git checkout --orphan screens-tmp
+          git rm -rq --cached . ; rm -rf ./*
+          cp /tmp/shots/*.png . 2>/dev/null || true
+          git add *.png && git commit -qm "screenshots ${{ github.run_id }}" && git push -f origin HEAD:screens
