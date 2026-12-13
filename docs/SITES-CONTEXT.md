@@ -1,8 +1,8 @@
 # Sites context: WordPress → Cloudflare Pages (static) setup
 
 Context file for people and AI assistants working on Ankur Borwankar's sites.
-Last updated 12 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
-`sites/ankurborwankar/MIGRATION-RECORD.md`.
+Last updated 13 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
+`sites/ankurborwankar/MIGRATION-RECORD.md`, `sites/borwankarlaw/MIGRATION-RECORD.md`.
 
 ## The sites
 
@@ -10,12 +10,15 @@ Last updated 12 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
 |---|---|---|---|
 | ankurborwankar.com | Cloudflare Pages project `ankurborwankar` | WordPress at wp.ankurborwankar.com | static since 11 Dec 2026 |
 | dictummedia.com | Cloudflare Pages project `dictummedia` | WordPress at wp.dictummedia.com | static since 12 Dec 2026 |
-| borwankarlaw.com, prenupindia.com, bobokart.com, dictumnews.com | WordPress on the cPanel server | same | not migrated |
+| borwankarlaw.com | will be Pages project `borwankarlaw` (nothing deployed yet) | WordPress on the cPanel server (still serves the site) | pipeline added 13 Dec 2026, test phase — see `sites/borwankarlaw/MIGRATION-RECORD.md` |
+| prenupindia.com, bobokart.com, dictumnews.com | WordPress on the cPanel server | same | not migrated |
 
 All WordPress installs live on one shared cPanel account (Apache, server 103.14.121.95,
 reverse DNS `ns3-777m.333servers.com`). **dictummedia.com is the account's main domain**;
 the others are addon domains in folders inside `public_html`. cPanel: **https://mail.dictummedia.com:2083**.
 Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
+Note: borwankarlaw.com already sits behind Cloudflare (challenge/interstitial for non-browser
+requests as of 13 Dec 2026) — check the zone before the DNS-move step.
 
 ## How publishing works
 
@@ -23,33 +26,37 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
    (wp. is `noindex` via `.htaccess` `X-Robots-Tag`, scoped to that host only).
 2. Publishing/updating (pages, Elementor templates, menus, WPCode snippets, Customizer) makes the
    WPCode deploy-trigger snippet send a `repository_dispatch` to GitHub
-   `aborwankar/AB-Website-Test-1` two minutes later (dictummedia's also clears the Elementor and
-   WP-Optimize caches first). `client_payload.site` picks the site; none = ankurborwankar.
+   `aborwankar/AB-Website-Test-1` two minutes later (dictummedia's and borwankarlaw's also clear
+   the Elementor and WP-Optimize caches first). `client_payload.site` picks the site; none = ankurborwankar.
 3. `deploy.yml` runs `scripts/mirror.py`: crawls the wp. site, rewrites links to the public
    domain, adds plugin on-demand JS from WordPress.org, writes `_redirects`, `_headers`, robots.txt,
    and deploys with wrangler. Live about 5 minutes after publishing.
 4. Manual run (GraphQL is blocked for the AI sandbox; use REST):
    `gh api -X POST repos/aborwankar/AB-Website-Test-1/actions/workflows/deploy.yml/dispatches -f ref=main -f 'inputs[site]=dictummedia'`
+   (same for `borwankarlaw`; borwankarlaw's test-phase defaults live in the workflow YAML).
 
 ## Repo map
 
 - `scripts/mirror.py` – exporter. Options: `--site-dir`, `--replace OLD=NEW`, `--min-files`
   (refuses to deploy a crawl smaller than 100 files, e.g. a firewall challenge page).
-- `scripts/` – ankurborwankar's redirects.txt / robots.txt / extra-urls.txt; `sites/dictummedia/` – dictummedia's.
-- Workflows: `deploy.yml` (export+deploy, `site` input; dictummedia defaults written in the YAML
-  because repo variables belong to ankurborwankar), `check.yml` (Playwright compare live vs copy,
-  screenshots to the `screens` branch, form test), `lighthouse.yml`, `image-audit.yml`,
-  `dns-report.yml` / `dns-compare.yml` / `dns-zonefile.yml` (read-only DNS tools, output to the
-  `reports` branch).
-- `wordpress/` – WPCode snippets (each starts with its WPCode title).
+- `scripts/` – ankurborwankar's redirects.txt / robots.txt / extra-urls.txt; `sites/dictummedia/`
+  and `sites/borwankarlaw/` – those sites' versions (borwankarlaw's redirects.txt and
+  extra-urls.txt still templates, to fill from Rank Math).
+- Workflows: `deploy.yml` (export+deploy, `site` input; dictummedia's and borwankarlaw's defaults
+  written in the YAML because repo variables belong to ankurborwankar), `check.yml` (Playwright
+  compare live vs copy, screenshots to the `screens` branch, form test), `lighthouse.yml`,
+  `image-audit.yml`, `dns-report.yml` / `dns-compare.yml` / `dns-zonefile.yml` (read-only DNS
+  tools, output to the `reports` branch).
+- `wordpress/` – WPCode snippets (each starts with its WPCode title); `wordpress/borwankarlaw/`
+  holds borwankarlaw's trigger and Web3Forms snippets (access key + form IDs to fill in).
 
 ## Static-site specifics
 
 - `_headers`: 30-day cache for uploads/plugins/themes/wp-includes; `elementor/css` no-cache;
   `Access-Control-Allow-Origin *` on fonts (so the wp. editor shows the right fonts).
-- Forms: dictummedia uses Ninja Forms markup + the Web3Forms snippet (static copy only, detected via
-  `<meta name="static-export">`). Web3Forms blocks scripted browsers from data centres: real sends
-  must be tested from a normal browser.
+- Forms: dictummedia (and borwankarlaw, once configured) use Ninja Forms markup + the Web3Forms
+  snippet (static copy only, detected via `<meta name="static-export">`). Web3Forms blocks
+  scripted browsers from data centres: real sends must be tested from a normal browser.
 - Zoho SalesIQ only loads on the registered domain (not on *.pages.dev).
 - Search, comments and logged-in features don't work on the static sites.
 
