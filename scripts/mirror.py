@@ -68,6 +68,11 @@ def log(*a):
     print(*a, flush=True)
 
 
+def page_title(html):
+    m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+    return " ".join(m.group(1).split()) if m else ""
+
+
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
                  plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100):
@@ -427,11 +432,38 @@ class Exporter:
                 log(f"Plugin files: {slug} not available on WordPress.org (premium or custom) - skipped [{'; '.join(tried)[:300]}]")
 
     def write_404(self):
-        status, _, body, _ = self.fetch(self.source + "/__static-export-404-check__/")
-        if status == 404 and body:
-            text = self.rewrite(body.decode("utf-8", errors="replace"))
-            with open(os.path.join(self.out, "404.html"), "w", encoding="utf-8") as f:
-                f.write(text)
+        """
+        Cloudflare Pages serves /404.html for unknown URLs, so one must always be written.
+        Use WordPress's own not-found page when the probe gets one: a 404, or a 200 (soft 404)
+        or a redirect that does not land on the home page. Never the home page; otherwise a
+        small neutral fallback page.
+        """
+        status, _, body, final = self.fetch(self.source + "/__static-export-404-check__/")
+        text = self.rewrite(body.decode("utf-8", errors="replace")) if status in (200, 404) and body else ""
+        if text:
+            home = ""
+            try:
+                with open(os.path.join(self.out, "index.html"), encoding="utf-8") as f:
+                    home = page_title(f.read())
+            except OSError:
+                pass
+            redirected_home = urllib.parse.urlsplit(final).path.strip("/") == ""
+            if redirected_home or (home and page_title(text) == home):
+                text = ""
+        if text:
+            log("404.html: WordPress's not-found page")
+        else:
+            log(f"404.html: no usable not-found page from WordPress (probe HTTP {status}); writing the fallback")
+            text = (
+                '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+                '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+                '<meta name="robots" content="noindex">\n<title>Page not found</title>\n</head>\n<body>\n'
+                '<main style="font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem">\n'
+                '<h1>Page not found</h1>\n<p>The page you are looking for does not exist.</p>\n'
+                f'<p><a href="{self.target}/">Back to the home page</a></p>\n</main>\n</body>\n</html>\n'
+            )
+        with open(os.path.join(self.out, "404.html"), "w", encoding="utf-8") as f:
+            f.write(text)
 
     def write_extras(self):
         lines = []
