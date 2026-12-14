@@ -14,9 +14,12 @@
  * sitemap that still lists noindexed pages.
  *
  * Needs, in wp-config.php (above "That's all, stop editing!"):
- *   define( 'AB_STATIC_GH_REPO',  'YOUR-GITHUB-USERNAME/YOUR-REPO' );
  *   define( 'AB_STATIC_GH_TOKEN', 'github_pat_...' );
  */
+
+if ( ! defined( 'AB_STATIC_GH_REPO' ) ) {
+	define( 'AB_STATIC_GH_REPO', 'aborwankar/AB-Website-Test-1' );
+}
 
 add_action( 'transition_post_status', function ( $new_status, $old_status, $post ) {
 	if ( wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) {
@@ -30,6 +33,7 @@ add_action( 'transition_post_status', function ( $new_status, $old_status, $post
 	if ( ! $type || ( ! $type->public && ! in_array( $post->post_type, $always, true ) ) ) {
 		return;
 	}
+	update_option( 'ab_static_last_queue', gmdate( 'c' ) . ' ' . $post->post_type, false );
 	ab_static_queue_deploy();
 }, 10, 3 );
 
@@ -44,7 +48,8 @@ function ab_static_queue_deploy() {
 }
 
 add_action( 'ab_static_deploy', function () {
-	if ( ! defined( 'AB_STATIC_GH_REPO' ) || ! defined( 'AB_STATIC_GH_TOKEN' ) ) {
+	if ( ! defined( 'AB_STATIC_GH_TOKEN' ) ) {
+		update_option( 'ab_static_last_deploy', gmdate( 'c' ) . ' token missing', false );
 		return;
 	}
 	// Fresh caches first (lesson from ankurborwankar.com: stale cache = missing CSS)
@@ -57,7 +62,8 @@ add_action( 'ab_static_deploy', function () {
 	if ( class_exists( '\RankMath\Sitemap\Cache' ) ) {
 		\RankMath\Sitemap\Cache::invalidate_storage();
 	}
-	wp_remote_post(
+	update_option( 'ab_static_last_deploy', gmdate( 'c' ) . ' started', false );
+	$response = wp_remote_post(
 		'https://api.github.com/repos/' . AB_STATIC_GH_REPO . '/dispatches',
 		array(
 			'timeout' => 15,
@@ -75,4 +81,6 @@ add_action( 'ab_static_deploy', function () {
 			),
 		)
 	);
+	$result = is_wp_error( $response ) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $response );
+	update_option( 'ab_static_last_deploy', gmdate( 'c' ) . ' ' . $result, false );
 } );
