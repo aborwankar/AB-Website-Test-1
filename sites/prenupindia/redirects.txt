@@ -1,2 +1,132 @@
 # Redirects for prenupindia.com (static site), one per line:  /old-path/  /new-path-or-URL  code
-# Copy every active rule from Rank Math -> Redirections (or the site's redirect plugin), with and without the trailing slash.
+# Copied from Rank Math -> Redirections (all 33 active rules, ids in comments) on 2026-12-15.
+# Each source is listed with and without the trailing slash; targets on the site are made relative.
+# #64
+/sitemap.xml /sitemap_index.xml 301
+/sitemap.xml/ /sitemap_index.xml 301
+# #63
+/blog/prenuptial-agreements-for-business-owners-entrepreneurs-in-india /blog/prenuptial-agreements-business-owners-entrepreneurs-prenup-india/ 301
+/blog/prenuptial-agreements-for-business-owners-entrepreneurs-in-india/ /blog/prenuptial-agreements-business-owners-entrepreneurs-prenup-india/ 301
+# #62
+/blog/how-to-get-a-prenup-for-business-owners-entrepreneurs-in-india /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-get-a-prenup-for-business-owners-entrepreneurs-in-india/ /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-draft-a-prenup-for-business-owners-entrepreneurs-in-india /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-draft-a-prenup-for-business-owners-entrepreneurs-in-india/ /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-draft-prenup-business-owners-entrepreneurs-india /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-draft-prenup-business-owners-entrepreneurs-india/ /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-draft-prenup-business-owners-entrepreneurs-prenuptial-agreement-india /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+/blog/how-to-draft-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ /blog/how-to-get-prenup-business-owners-entrepreneurs-prenuptial-agreement-india/ 301
+# #61
+/blog/can-you-create-a-prenup-with-ai-think-twice-about-using-chatgpt-claude-perplexity /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-a-prenup-with-ai-think-twice-about-using-chatgpt-claude-perplexity/ /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-prenup-with-ai-think-twice-about-using-chatgpt-claude-perplexity /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-prenup-with-ai-think-twice-about-using-chatgpt-claude-perplexity/ /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement/ /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-prenup-ai-chatgpt-claude-perplexity-prenuptial-agreement-india /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+/blog/can-you-create-prenup-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ /blog/can-you-create-prenup-with-ai-chatgpt-claude-perplexity-prenuptial-agreement-india/ 301
+# #60
+/blog/what-is-a-postnup-complete-legal-guide-to-postnuptial-agreements-in-india /blog/what-is-postnup-legal-guide-postnuptial-agreements-india/ 301
+/blog/what-is-a-postnup-complete-legal-guide-to-postnuptial-agreements-in-india/ /blog/what-is-postnup-legal-guide-postnuptial-agreements-india/ 301
+# #59
+/postnup /postnup-package 301
+/postnup/ /postnup-package 301
+# #58
+/postnup-package-sign-up /postnup-signup/ 301
+/postnup-package-sign-up/ /postnup-signup/ 301
+# #57
+/teej /teej-package/ 301
+/teej/ /teej-package/ 301
+# #56
+/aashirwad /aashirwad-package/ 301
+/aashirwad/ /aashirwad-package/ 301
+/ashirwad /aashirwad-package/ 301
+/ashirwad/ /aashirwad-package/ 301
+# #55
+/shagun /shagun-package/ 301
+/shagun/ /shagun-package/ 301
+# #54
+/process /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/process/ /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/steps /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/steps/ /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+# #53
+/blog/how-to-get-prenup-india-legal-guide /blog/how-to-get-a-prenup-in-india-a-complete-legal-guide-2025/ 301
+/blog/how-to-get-prenup-india-legal-guide/ /blog/how-to-get-a-prenup-in-india-a-complete-legal-guide-2025/ 301
+# #52
+/blog/how-to-get-quasi-prenup-india-legal-guide /blog/how-to-get-quasi-prenup-india-legal-guide-2025/ 301
+/blog/how-to-get-quasi-prenup-india-legal-guide/ /blog/how-to-get-quasi-prenup-india-legal-guide-2025/ 301
+# #51
+/writ /writ-petition-ankur-borwankar-bar-council-india-bci-delhi-hc 301
+/writ/ /writ-petition-ankur-borwankar-bar-council-india-bci-delhi-hc 301
+# #49
+/blog/are-prenups-anti-women-protection-or-disadvantage-of-womens-rights-in-modern-india-debunking-the-myth /blog/are-prenups-anti-women-protection-disadvantage-rights-modern-india/ 301
+/blog/are-prenups-anti-women-protection-or-disadvantage-of-womens-rights-in-modern-india-debunking-the-myth/ /blog/are-prenups-anti-women-protection-disadvantage-rights-modern-india/ 301
+# #47
+/secondmarriagematrimony.html / 301
+/secondmarriagematrimony.html/ / 301
+# #46
+/blog/gift-a-prenup-the-ultimate-wedding-present-for-modern-indian-couples /blog/gift-prenup-ultimate-wedding-present-modern-indian-couples/ 301
+/blog/gift-a-prenup-the-ultimate-wedding-present-for-modern-indian-couples/ /blog/gift-prenup-ultimate-wedding-present-modern-indian-couples/ 301
+# #45
+/blog/best-lawyer-for-prenups-in-india-how-to-choose-the-top-legal-experts /blog/how-to-choose-best-lawyer-prenups-india-top-legal-experts/ 301
+/blog/best-lawyer-for-prenups-in-india-how-to-choose-the-top-legal-experts/ /blog/how-to-choose-best-lawyer-prenups-india-top-legal-experts/ 301
+# #44
+/blog/common-myths-about-prenuptial-agreements-in-india-debunked /blog/common-myths-prenuptial-agreements-india-debunked-prenups/ 301
+/blog/common-myths-about-prenuptial-agreements-in-india-debunked/ /blog/common-myths-prenuptial-agreements-india-debunked-prenups/ 301
+# #43
+/blog/how-to-create-a-prenup-online-in-india-process-steps /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/blog/how-to-create-a-prenup-online-in-india-process-steps/ /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/blog/how-to-create-prenup-online-india-process-steps /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/blog/how-to-create-prenup-online-india-process-steps/ /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/blog/how-to-create-prenuptial-agreement-online-india-process-steps-prenup /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+/blog/how-to-create-prenuptial-agreement-online-india-process-steps-prenup/ /blog/how-to-create-prenup-online-india-process-steps-prenuptial-agreement/ 301
+# #40
+/logo-set /wp-content/uploads/2025/06/Prenup-India-Logo_2000-px.jpg 301
+/logo-set/ /wp-content/uploads/2025/06/Prenup-India-Logo_2000-px.jpg 301
+# #39
+/blog/how-to-get-prenup-india-complete-legal-guide-2025 /blog/how-to-get-a-prenup-in-india-a-complete-legal-guide-2025/ 301
+/blog/how-to-get-prenup-india-complete-legal-guide-2025/ /blog/how-to-get-a-prenup-in-india-a-complete-legal-guide-2025/ 301
+# #36
+/blog/quasi-prenups-valid-alternative-to-prenuptial-agreements-in-india /blog/quasi-prenups-india-valid-alternative-prenuptial-agreements/ 301
+/blog/quasi-prenups-valid-alternative-to-prenuptial-agreements-in-india/ /blog/quasi-prenups-india-valid-alternative-prenuptial-agreements/ 301
+/blog/quasi-prenups-in-india-valid-alternative-to-prenuptial-agreements /blog/quasi-prenups-india-valid-alternative-prenuptial-agreements/ 301
+/blog/quasi-prenups-in-india-valid-alternative-to-prenuptial-agreements/ /blog/quasi-prenups-india-valid-alternative-prenuptial-agreements/ 301
+# #20
+/guide /blog/prenuptial-agreements-comprehensive-guide-legality-validity-enforceability-prenup-india/ 301
+/guide/ /blog/prenuptial-agreements-comprehensive-guide-legality-validity-enforceability-prenup-india/ 301
+# #17
+/teejh-package /teej-package/ 301
+/teejh-package/ /teej-package/ 301
+# #11
+/faqs-frequently-asked-questions /faq 301
+/faqs-frequently-asked-questions/ /faq 301
+/faq-frequently-asked-questions /faq 301
+/faq-frequently-asked-questions/ /faq 301
+# #10
+/disclaimer-decline https://www.google.com 307
+/disclaimer-decline/ https://www.google.com 307
+# The Disclaimer Popup's Decline link is relative, so on inner pages it opens
+# /<page>/disclaimer-decline (Rank Math only matches the root path).
+/:page/disclaimer-decline https://www.google.com 307
+/:page/disclaimer-decline/ https://www.google.com 307
+# #7
+/terms-conditions-copy /privacy-policy/ 301
+/terms-conditions-copy/ /privacy-policy/ 301
+# #5
+/trial / 301
+/trial/ / 301
+# #4
+/aashirwad-package-copy /packages/ 301
+/aashirwad-package-copy/ /packages/ 301
+/prenup-agreement-packages /packages/ 301
+/prenup-agreement-packages/ /packages/ 301
+# #3
+/frequently-asked-questions-faqs /faq/ 301
+/frequently-asked-questions-faqs/ /faq/ 301
+# #2
+/contact-us /contact 301
+/contact-us/ /contact 301
+# #1
+/about-us /about 301
+/about-us/ /about 301
