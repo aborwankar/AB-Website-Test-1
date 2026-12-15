@@ -7,13 +7,20 @@ Usage: cpanel.py <phase> <domain> [cloudflare-ip ...]
   prep    TTL 300 on @ A, www, mail A, MX, SPF TXT, DKIM TXT, autodiscover, autoconfig
           (values unchanged), then creates wp.<domain> on the site's document root if missing
   golive  old cPanel zone: @ A -> the given Cloudflare IPs, TTL 300 (other records unchanged)
+  wptoken adds define( 'AB_STATIC_GH_TOKEN', ... ) to wp-config.php in the site's own folder (value from env
+          AB_STATIC_GH_TOKEN, never printed), above "That's all, stop editing!". Skips if defined.
+          Backs wp-config.php up to the home folder first (outside the web root) and checks the
+          new file with php -l before saving.
 Every write is read back and compared.
 """
 import base64
 import ipaddress
 import json
 import os
+import re
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -90,6 +97,51 @@ def wp_exists():
     return f"wp.{D}" in subs
 
 
+def wptoken():
+    tok = os.environ.get("AB_STATIC_GH_TOKEN", "")
+    if not re.fullmatch(r"(github_pat_|ghp_)[A-Za-z0-9_]{20,255}", tok):
+        sys.exit("AB_STATIC_GH_TOKEN secret missing or not a GitHub token")
+    info = uapi("DomainInfo", "single_domain_data", [("domain", D)])
+    root, home = info["documentroot"].rstrip("/"), info.get("homedir", "").rstrip("/")
+    # Only the site's own folder: the folder above can be another site's (addon domains)
+    d = root
+    cur = uapi("Fileman", "get_file_content", [("dir", d), ("file", "wp-config.php")])["content"]
+    if not cur:
+        sys.exit(f"wp-config.php in {root} is empty or missing")
+    print(f"wp-config.php found in {d}")
+    if re.search(r"""define\s*\(\s*['"]AB_STATIC_GH_TOKEN['"]""", cur):
+        print("AB_STATIC_GH_TOKEN is already defined; nothing changed")
+        return
+    line = f"define( 'AB_STATIC_GH_TOKEN', '{tok}' ); // static site deploy trigger, added by migrate.yml\n"
+    m = re.search(r"^.*That's all, stop editing.*$", cur, re.M) or re.search(r"^.*require_once.*wp-settings\.php.*$", cur, re.M)
+    if not m:
+        sys.exit("No \"That's all, stop editing\" or wp-settings.php line to put the define above")
+    new = cur[:m.start()] + line + "\n" + cur[m.start():]
+    with tempfile.NamedTemporaryFile("w", suffix=".php", delete=False) as f:
+        f.write(new)
+    try:
+        lint = subprocess.run(["php", "-l", f.name], capture_output=True, text=True)
+    finally:
+        os.unlink(f.name)
+    if lint.returncode != 0:
+        sys.exit("php -l rejected the edited wp-config.php; nothing saved")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+    bak = f"wp-config.{D}.bak-{stamp}.php"
+    uapi("Fileman", "save_file_content", [("dir", home), ("file", bak), ("content", cur)])
+    back = uapi("Fileman", "get_file_content", [("dir", home), ("file", bak)])["content"]
+    if back != cur:
+        sys.exit("Backup read-back differs; nothing changed in wp-config.php")
+    print(f"Backup: {home}/{bak} (outside the web root)")
+    uapi("Fileman", "save_file_content", [("dir", d), ("file", "wp-config.php"), ("content", new)])
+    after = uapi("Fileman", "get_file_content", [("dir", d), ("file", "wp-config.php")])["content"]
+    if after != new:
+        sys.exit(f"wp-config.php read-back differs; restore it from {home}/{bak}")
+    print("AB_STATIC_GH_TOKEN added to wp-config.php (value not shown)")
+
+
+if PHASE == "wptoken":
+    wptoken()
+    sys.exit(0)
 recs, serial = zone()
 if PHASE == "status":
     print(f"cPanel zone {D} (serial {serial}): records the migration touches")

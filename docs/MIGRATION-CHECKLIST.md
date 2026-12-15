@@ -41,6 +41,24 @@ A cPanel token can do everything your cPanel login can (all sites and mail on th
 an expiry or delete it after each migration. `phase=status` shows whether GitHub can reach cPanel
 on port 2083; if it can't, the cPanel steps fall back to doing them by hand.
 
+**Deploy-trigger token:** save the GitHub token that WordPress uses to ask for a rebuild (the
+`github_pat_...` value you'd otherwise paste into wp-config.php) as the repo secret
+**`AB_STATIC_GH_TOKEN`**. `phase=wp-token` writes it into the site's wp-config.php through the
+cPanel API, so nobody has to see it. A fine-grained token for this repo only, with
+Contents: Read and write, is enough.
+
+**Search Console:** one service account, used for every site.
+
+1. In Google Cloud (console.cloud.google.com), pick or create a project, then APIs & Services →
+   Library → enable **Google Search Console API**.
+2. IAM & Admin → Service Accounts → Create (e.g. `search-console-sitemaps`). It needs no roles.
+3. On the account: Keys → Add key → JSON. Paste the whole file into the repo secret
+   **`GSC_SERVICE_ACCOUNT_JSON`**, then delete the downloaded file.
+4. For each site, in Search Console → the property → Settings → Users and permissions →
+   Add user: the account's email (`...@....iam.gserviceaccount.com`), permission **Full**.
+
+`phase=search-console` only submits `https://<domain>/sitemap_index.xml` and reads its status back.
+
 ## Steps
 
 | # | Who | Step |
@@ -54,10 +72,10 @@ on port 2083; if it can't, the cPanel steps fall back to doing them by hand.
 | 7 | Claude | Set `LIVE=true` in `sites/<site>/site.env`, commit, run `deploy.yml site=<site>`. Save `wordpress/<site>/trigger-snippet.php` in WPCode through the connector, **inactive**. |
 | 8 | **You** | **Hostinger → Domains → Nameservers:** the two Cloudflare nameservers from step 4. Tell Claude when done. |
 | 9 | Claude | When the zone is active: `phase=golive confirm=<domain>`. Cloudflare: Pages custom domains for @ and www, www → root 301, CalDAV/CardDAV SRVs → mail.<domain>. cPanel: the old zone's @ A → Cloudflare's IPs, TTL 300 (for resolvers still on the old nameservers). Then `check.yml site=<site>` on / and one inner page. |
-| 10 | **You** | **wp-config.php** (above "That's all, stop editing!"): `define( 'AB_STATIC_GH_TOKEN', 'github_pat_...' );`. Then switch the WPCode snippet from step 7 on. |
+| 10 | Claude, then **you** | Claude runs `phase=wp-token confirm=<domain>` (adds the token line to wp-config.php; backup in your home folder, outside the web root). Then **you** switch the WPCode snippet from step 7 on. |
 | 11 | **You** | Reconnect the site's WordPress connector at `https://wp.<domain>` (it loses its sign-in when the URL changes). |
 | 12 | **You** | Test email both ways: send to and from an address on the domain. |
-| 13 | **You** | **Search Console:** submit `/sitemap_index.xml`, remove sitemaps that no longer exist. **Cloudflare:** AI Crawl Control (nothing blocked, Bot Preference Sync off), Web Analytics, optional DMARC Management. **cPanel SSL/TLS Status:** exclude the names Cloudflare now serves from AutoSSL if it starts failing. |
+| 13 | Claude, then **you** | Claude runs `phase=search-console confirm=<domain>` (submits `/sitemap_index.xml`). **You** remove sitemaps in Search Console that no longer exist. **Cloudflare:** AI Crawl Control (nothing blocked, Bot Preference Sync off), Web Analytics, optional DMARC Management. **cPanel SSL/TLS Status:** exclude the names Cloudflare now serves from AutoSSL if it starts failing. |
 
 `.htaccess` block for step 6 (replace the domain):
 
@@ -89,12 +107,14 @@ Approved up front, no need to ask again:
    https://<domain> -> https://wp.<domain> (I still approve it in wp-admin), and saving the
    deploy-trigger snippet in WPCode switched off.
 6. Once I say the nameservers are switched: migrate.yml phase=golive for <domain> (Cloudflare
-   domains, redirect and SRVs; old cPanel zone's @ A to Cloudflare).
+   domains, redirect and SRVs; old cPanel zone's @ A to Cloudflare), then phase=wp-token
+   (token line in wp-config.php from the repo secret) and phase=search-console (sitemap submit).
 
 Not approved: deleting anything, changing mail records, anything that costs money, signing in
 anywhere in a browser. Ask me first for those.
 
-I'll do steps 6, 8 and 10-13 myself. Tell me in one line when each one is due, and keep
+I'll do steps 6, 8, 11 and 12 myself, plus switching the snippet on (10) and the dashboard
+settings in 13. Tell me in one line when each one is due, and keep
 updates short.
 ```
 

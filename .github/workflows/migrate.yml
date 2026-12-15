@@ -11,6 +11,9 @@ name: Migrate a site to Cloudflare (scripted steps)
 #   compare   read-only: compare the current nameserver with Cloudflare's again
 #   golive    after the nameserver switch: Cloudflare (Pages custom domains, www->root rule, SRVs),
 #             then cPanel (old zone's @ A -> Cloudflare's IPs)
+#   wp-token  cPanel: add AB_STATIC_GH_TOKEN (repo secret of that name) to the site's wp-config.php,
+#             after backing it up to the home folder; skipped if already defined
+#   search-console  submit https://<domain>/sitemap_index.xml (secret GSC_SERVICE_ACCOUNT_JSON)
 # Needs repo secrets CLOUDFLARE_MIGRATE_TOKEN, CLOUDFLARE_ACCOUNT_ID, and for cPanel CPANEL_URL,
 # CPANEL_USER, CPANEL_API_TOKEN (see docs/MIGRATION-CHECKLIST.md). No SSH: the host doesn't allow it.
 on:
@@ -24,10 +27,10 @@ on:
         required: true
       phase:
         type: choice
-        options: [status, scaffold, cpanel-prep, zone, compare, golive]
+        options: [status, scaffold, cpanel-prep, zone, compare, golive, wp-token, search-console]
         default: status
       confirm:
-        description: "For cpanel-prep, zone and golive: type the domain again"
+        description: "For cpanel-prep, zone, golive, wp-token and search-console: type the domain again"
         default: ""
 
 permissions:
@@ -57,7 +60,7 @@ jobs:
         run: |
           [[ "$SITE" =~ ^[a-z0-9-]+$ ]] || { echo "site must be lower-case letters, digits, -"; exit 1; }
           [[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || { echo "domain looks wrong"; exit 1; }
-          if [[ "$PHASE" == zone || "$PHASE" == golive || "$PHASE" == cpanel-prep ]] && [ "$CONFIRM" != "$DOMAIN" ]; then
+          if [[ "$PHASE" =~ ^(zone|golive|cpanel-prep|wp-token|search-console)$ ]] && [ "$CONFIRM" != "$DOMAIN" ]; then
             echo "Type the domain in 'confirm' to run $PHASE"; exit 1; fi
           echo "old_ns=$(dig +short NS "$DOMAIN" | sed 's/\.$//' | sort | head -1)" >> "$GITHUB_OUTPUT"
 
@@ -144,7 +147,7 @@ jobs:
     needs: [check, cloudflare]
     if: >-
       always() && needs.check.result == 'success' &&
-      (inputs.phase == 'status' || inputs.phase == 'cpanel-prep' ||
+      (inputs.phase == 'status' || inputs.phase == 'cpanel-prep' || inputs.phase == 'wp-token' ||
        (inputs.phase == 'golive' && needs.cloudflare.result == 'success'))
     runs-on: ubuntu-latest
     steps:
@@ -154,6 +157,7 @@ jobs:
           CPANEL_URL: ${{ secrets.CPANEL_URL }}
           CPANEL_USER: ${{ secrets.CPANEL_USER }}
           CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+          AB_STATIC_GH_TOKEN: ${{ inputs.phase == 'wp-token' && secrets.AB_STATIC_GH_TOKEN || '' }}
           DOMAIN: ${{ inputs.domain }}
           PHASE: ${{ inputs.phase }}
         run: |
@@ -164,11 +168,27 @@ jobs:
           case "$PHASE" in
             status) python3 -I scripts/migrate/cpanel.py status "$DOMAIN" ;;
             cpanel-prep) python3 -I scripts/migrate/cpanel.py prep "$DOMAIN" ;;
+            wp-token) python3 -I scripts/migrate/cpanel.py wptoken "$DOMAIN" ;;
             golive)
               ns=$(dig +short NS "$DOMAIN" | sed 's/\.$//' | grep '\.ns\.cloudflare\.com$' | head -1)
               [ -n "$ns" ] || { echo "Nameservers are not Cloudflare's yet"; exit 1; }
               python3 -I scripts/migrate/cpanel.py golive "$DOMAIN" $(dig +short A "$DOMAIN" @"$ns") ;;
           esac 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  search-console:
+    needs: check
+    if: inputs.phase == 'search-console'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submit the sitemap
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          DOMAIN: ${{ inputs.domain }}
+        run: |
+          [ -n "$GSC_SERVICE_ACCOUNT_JSON" ] || { echo "Add the GSC_SERVICE_ACCOUNT_JSON repo secret first"; exit 1; }
+          pip install -q google-auth requests
+          python3 -I scripts/migrate/gsc_sitemap.py "$DOMAIN" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
   compare:
     needs: [check, cloudflare]
