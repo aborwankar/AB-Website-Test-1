@@ -1,6 +1,7 @@
 # Every hostname found in the borwankarlaw.com zone on ns3/ns4.777servers.com (cPanel),
 # from dns-report.yml on 15 Dec 2026 (zone transfer refused, so built from known cPanel names).
-# Used by dns-zonefile.yml and dns-compare.yml. Add wp.borwankarlaw.com once it exists in cPanel.
+# Used by dns-zonefile.yml and dns-compare.yml. wp.* names added 15 Dec 2026 after the subdomain was created.
+# TTLs of @, www, mail, MX, SPF, DKIM, autodiscover, autoconfig lowered to 300 in cPanel on 15 Dec 2026 07:35 UTC.
 # Mail records (MX, SPF, DKIM, mail/imap/pop/smtp, webmail, autodiscover/autoconfig, SRV) must stay
 # pointed at the cPanel server 103.14.121.95. There is no _dmarc record today.
 borwankarlaw.com
@@ -25,3 +26,21 @@ _caldav._tcp.borwankarlaw.com
 _caldavs._tcp.borwankarlaw.com
 _carddav._tcp.borwankarlaw.com
 _carddavs._tcp.borwankarlaw.com
+_cpanel-dcv-test-record.borwankarlaw.com
+_acme-challenge.borwankarlaw.com
+wp.borwankarlaw.com
+www.wp.borwankarlaw.com
+default._domainkey.wp.borwankarlaw.com
+cpanel.wp.borwankarlaw.com
+cpcalendars.wp.borwankarlaw.com
+cpcontacts.wp.borwankarlaw.com
+whm.wp.borwankarlaw.com
+webdisk.wp.borwankarlaw.com
+webmail.wp.borwankarlaw.com
+autodiscover.wp.borwankarlaw.com
+autoconfig.wp.borwankarlaw.com
+_autodiscover._tcp.wp.borwankarlaw.com
+_caldav._tcp.wp.borwankarlaw.com
+_caldavs._tcp.wp.borwankarlaw.com
+_carddav._tcp.wp.borwankarlaw.com
+_carddavs._tcp.wp.borwankarlaw.com
