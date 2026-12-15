@@ -12,4 +12,6 @@ if has "zz-probe-$RANDOM.$D"; then echo "WARNING: wildcard record in $D; every n
 {
   for n in $NAMES $SRV; do [ "$n" = "@" ] && echo "$D" || echo "$n.$D"; done
   for n in $WP; do echo "$n.wp.$D"; done
-} | while read -r fq; do has "$fq" && echo "$fq"; done
+} | while read -r fq; do if has "$fq"; then echo "$fq"; fi; done
+# (an "if", not "has && echo": a missing last name must not become the script's exit code)
+exit 0
