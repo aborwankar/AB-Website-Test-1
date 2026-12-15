@@ -19,6 +19,14 @@ on:
       expect_different:
         description: "Names expected to differ (space-separated), e.g. the apex and www after Pages takes them"
         default: ""
+  # Also run by migrate.yml (zone and compare phases)
+  workflow_call:
+    inputs:
+      zone: {type: string, required: true}
+      names_file: {type: string, required: true}
+      old_ns: {type: string, required: true}
+      new_ns: {type: string, required: true}
+      expect_different: {type: string, default: ""}
 
 permissions:
   contents: write
@@ -29,6 +37,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}  # newest zone-names.txt, also when migrate.yml just updated it
       - name: Compare
         env:
           OLD: ${{ inputs.old_ns }}

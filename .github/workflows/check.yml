@@ -7,7 +7,7 @@ on:
         description: "Page path to compare, e.g. / or /about/"
         default: "/"
       site:
-        description: "Which site: ankurborwankar, dictummedia or borwankarlaw"
+        description: "Which site: ankurborwankar, dictummedia, borwankarlaw, or any site with sites/<site>/site.env"
         default: "ankurborwankar"
       live:
         description: "Override: live site to inspect (blank = site default)"
@@ -47,7 +47,13 @@ jobs:
             ankurborwankar) LIVE="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"; COPY="https://${{ vars.PAGES_PROJECT || 'ankurborwankar' }}.pages.dev"; LEAK="wp.ankurborwankar.com" ;;
             dictummedia) LIVE="https://wp.dictummedia.com"; COPY="https://dictummedia.com"; LEAK="sh118.global.temp.domains" ;;
             borwankarlaw) LIVE="https://wp.borwankarlaw.com"; COPY="https://borwankarlaw.com"; LEAK="wp.borwankarlaw.com" ;;
-            *) echo "Unknown site: $SITE"; exit 1 ;;
+            *)
+              f="sites/$SITE/site.env"
+              [[ "$SITE" =~ ^[a-z0-9-]+$ && -f "$f" ]] || { echo "Unknown site: $SITE"; exit 1; }
+              get() { sed -n "s/^$1=//p" "$f" | head -1; }
+              D=$(get DOMAIN); LEAK="wp.$D"
+              if [ "$(get LIVE)" = "true" ]; then LIVE="https://wp.$D"; COPY="https://$D"
+              else LIVE="https://$D"; COPY="https://$(get PAGES_PROJECT).pages.dev"; fi ;;
           esac
           [ -n "$IN_LIVE" ] && LIVE="$IN_LIVE"
           [ -n "$IN_COPY" ] && COPY="$IN_COPY"

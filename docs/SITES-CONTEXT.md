@@ -43,6 +43,8 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
   `dns-report.yml` / `dns-compare.yml` / `dns-zonefile.yml` (read-only DNS tools, output to the
   `reports` branch).
 - `wordpress/` – WPCode snippets (each starts with its WPCode title).
+- `migrate.yml` + `scripts/migrate/` – scripted migration steps (scaffold, Cloudflare zone, go-live);
+  follow `docs/MIGRATION-CHECKLIST.md`. Newer sites keep their deploy settings in `sites/<site>/site.env`.
 
 ## Static-site specifics
 

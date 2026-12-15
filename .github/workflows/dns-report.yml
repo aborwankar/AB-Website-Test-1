@@ -15,6 +15,12 @@ on:
       look_for:
         description: "Text to search for in the other domains' records"
         default: "dictummedia"
+  # Also run by migrate.yml (scaffold phase)
+  workflow_call:
+    inputs:
+      domains: {type: string, required: true}
+      extra: {type: string, default: ""}
+      look_for: {type: string, default: ""}
 
 permissions:
   contents: write

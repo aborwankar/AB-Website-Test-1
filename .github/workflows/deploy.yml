@@ -5,9 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       site:
-        description: "Which site to export"
-        type: choice
-        options: [ankurborwankar, dictummedia, borwankarlaw]
+        description: "Which site to export: ankurborwankar, dictummedia, borwankarlaw, or any site with sites/<site>/site.env"
         default: ankurborwankar
       source:
         description: "Override: WordPress address to crawl (blank = site default)"
@@ -69,7 +67,18 @@ jobs:
               NOINDEX="false"
               SITE_DIR="sites/borwankarlaw"
               REPLACES='https%3A%2F%2Fwp.borwankarlaw.com=https%3A%2F%2Fborwankarlaw.com|"wp.borwankarlaw.com"="borwankarlaw.com"' ;;
-            *) echo "Unknown site: $SITE"; exit 1 ;;
+            *)
+              # Newer sites: settings in sites/<site>/site.env (made by migrate.yml), no case here
+              f="sites/$SITE/site.env"
+              [[ "$SITE" =~ ^[a-z0-9-]+$ && -f "$f" ]] || { echo "Unknown site: $SITE"; exit 1; }
+              get() { sed -n "s/^$1=//p" "$f" | head -1; }
+              D=$(get DOMAIN); PAGES_PROJECT=$(get PAGES_PROJECT); SITE_DIR="sites/$SITE"; REPLACES=$(get EXTRA_REPLACES)
+              if [ "$(get LIVE)" = "true" ]; then
+                SOURCE_URL="https://wp.$D"; TARGET_BASE="https://$D"; NOINDEX="false"
+                REPLACES="https%3A%2F%2Fwp.$D=https%3A%2F%2F$D|\"wp.$D\"=\"$D\"${REPLACES:+|$REPLACES}"
+              else
+                SOURCE_URL="https://$D"; TARGET_BASE="relative"; NOINDEX="true"
+              fi ;;
           esac
           [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"
           [ -n "$IN_TARGET" ] && TARGET_BASE="$IN_TARGET"
