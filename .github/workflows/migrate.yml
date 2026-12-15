@@ -29,6 +29,11 @@ on:
 permissions:
   contents: write
 
+# bash -eo pipefail, so a failing script fails the step even when piped into tee
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: migrate-${{ inputs.domain }}
   cancel-in-progress: false

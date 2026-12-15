@@ -11,7 +11,8 @@
 set -euo pipefail
 PHASE="$1"; SITE="$2"; D="$3"; ZFILE="${4:-}"
 API=https://api.cloudflare.com/client/v4
-PROJECT=$(sed -n 's/^PAGES_PROJECT=//p' "sites/$SITE/site.env" 2>/dev/null | head -1); PROJECT=${PROJECT:-$SITE}
+PROJECT=""; [ -f "sites/$SITE/site.env" ] && PROJECT=$(sed -n 's/^PAGES_PROJECT=//p' "sites/$SITE/site.env" | head -1)
+PROJECT=${PROJECT:-$SITE}  # older sites (no site.env) use the site name as the Pages project
 
 cf() { # cf METHOD PATH [json]  -> prints body; fails on success=false
   local m="$1" p="$2" body
