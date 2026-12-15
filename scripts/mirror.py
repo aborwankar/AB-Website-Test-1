@@ -256,6 +256,11 @@ class Exporter:
         path_ext = posixpath.splitext(urllib.parse.urlsplit(url).path)[1].lower()
         is_page = ctype == "text/html" or (not path_ext and "html" in ctype)
 
+        # Redirect to another site (e.g. /disclaimer-decline -> google.com): never save that
+        # site's page as ours; the redirect itself belongs in the site's redirects.txt.
+        if final != url and self.normalise(final, url) is None:
+            return url, [], f"redirects off-site to {final[:80]} (not saved; add it to redirects.txt)"
+
         # Same-site redirect (e.g. /about -> /about/): record and save under the final URL
         fu = self.normalise(final, url) if final != url else None
         if fu and fu != url and is_page:
