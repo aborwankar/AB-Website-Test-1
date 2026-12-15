@@ -1,0 +1,2 @@
+# Extra pages or files the exporter should always fetch for prenupindia.com, one per line.
+/page-sitemap.xml

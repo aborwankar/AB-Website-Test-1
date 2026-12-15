@@ -1,0 +1,14 @@
+# robots.txt for the static prenupindia.com (replaces the one WordPress/Rank Math serves).
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+# Opt out of AI model training (does not affect Google Search, AI Overviews or Apple search)
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+Sitemap: https://prenupindia.com/sitemap_index.xml

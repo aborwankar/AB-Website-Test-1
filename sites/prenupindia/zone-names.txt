@@ -1,0 +1,26 @@
+# Every hostname in the prenupindia.com zone on its current nameservers, from migrate.yml (scaffold) on 2026-12-15.
+# Used by dns-compare.yml and migrate.yml (zone). Mail records stay on the cPanel server.
+prenupindia.com
+www.prenupindia.com
+mail.prenupindia.com
+webmail.prenupindia.com
+cpanel.prenupindia.com
+whm.prenupindia.com
+webdisk.prenupindia.com
+cpcalendars.prenupindia.com
+cpcontacts.prenupindia.com
+autodiscover.prenupindia.com
+autoconfig.prenupindia.com
+ftp.prenupindia.com
+smtp.prenupindia.com
+imap.prenupindia.com
+pop.prenupindia.com
+default._domainkey.prenupindia.com
+_dmarc.prenupindia.com
+_acme-challenge.prenupindia.com
+_cpanel-dcv-test-record.prenupindia.com
+_autodiscover._tcp.prenupindia.com
+_caldav._tcp.prenupindia.com
+_caldavs._tcp.prenupindia.com
+_carddav._tcp.prenupindia.com
+_carddavs._tcp.prenupindia.com

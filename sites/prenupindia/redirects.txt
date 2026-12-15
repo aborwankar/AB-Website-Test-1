@@ -1,0 +1,2 @@
+# Redirects for prenupindia.com (static site), one per line:  /old-path/  /new-path-or-URL  code
+# Copy every active rule from Rank Math -> Redirections (or the site's redirect plugin), with and without the trailing slash.
