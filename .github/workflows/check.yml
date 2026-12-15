@@ -46,7 +46,7 @@ jobs:
           case "$SITE" in
             ankurborwankar) LIVE="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"; COPY="https://${{ vars.PAGES_PROJECT || 'ankurborwankar' }}.pages.dev"; LEAK="wp.ankurborwankar.com" ;;
             dictummedia) LIVE="https://wp.dictummedia.com"; COPY="https://dictummedia.com"; LEAK="sh118.global.temp.domains" ;;
-            borwankarlaw) LIVE="https://borwankarlaw.com"; COPY="https://borwankarlaw.pages.dev"; LEAK="wp.borwankarlaw.com" ;;
+            borwankarlaw) LIVE="https://wp.borwankarlaw.com"; COPY="https://borwankarlaw.com"; LEAK="wp.borwankarlaw.com" ;;
             *) echo "Unknown site: $SITE"; exit 1 ;;
           esac
           [ -n "$IN_LIVE" ] && LIVE="$IN_LIVE"
