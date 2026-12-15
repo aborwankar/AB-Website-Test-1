@@ -14,10 +14,14 @@
  *
  * Paste this only at go-live (once WordPress runs at wp.borwankarlaw.com).
  *
- * Needs, in borwankarlaw.com's own wp-config.php (above "That's all, stop editing!"), pasted by you:
- *   define( 'AB_STATIC_GH_REPO',  'aborwankar/AB-Website-Test-1' );
+ * The repo is set below (wp-config.php can override it). Needs, in borwankarlaw.com's own
+ * wp-config.php (above "That's all, stop editing!"), pasted by you:
  *   define( 'AB_STATIC_GH_TOKEN', 'github_pat_...' );
  */
+
+if ( ! defined( 'AB_STATIC_GH_REPO' ) ) {
+	define( 'AB_STATIC_GH_REPO', 'aborwankar/AB-Website-Test-1' );
+}
 
 add_action( 'transition_post_status', function ( $new_status, $old_status, $post ) {
 	if ( wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) {
