@@ -4,6 +4,10 @@
 #     wpdp_decline_url), which Rank Math sends to Google with a 307. Keep it, or Decline 404s.
 /disclaimer-decline https://www.google.com 307
 /disclaimer-decline/ https://www.google.com 307
+# The plugin's Decline link is relative, so on inner pages it opens /<page>/disclaimer-decline,
+# which 404s on WordPress today (Rank Math only matches the root path). All pages are top-level.
+/:page/disclaimer-decline https://www.google.com 307
+/:page/disclaimer-decline/ https://www.google.com 307
 # #2
 /about-us-copy /team/ 301
 /about-us-copy/ /team/ 301
