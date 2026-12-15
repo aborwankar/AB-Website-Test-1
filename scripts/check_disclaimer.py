@@ -75,16 +75,26 @@ with sync_playwright() as pw:
     page.goto(url, wait_until="load", timeout=60000)
     acc = button(page, accept_text)
     check(acc is not None, f"popup with '{accept_text}' shows on the first visit")
-    blocked = None
-    for a in page.query_selector_all("a[href]"):
-        if acc is None or not a.is_visible() or a.evaluate("(el, b) => el.contains(b) || b.contains(el)", acc.element_handle()):
-            continue
-        try:
-            a.click(trial=True, timeout=2000)   # trial: checks it could be clicked, clicks nothing
-            blocked = False
-        except Exception:
-            blocked = True
-        break
+    # Which element is on top at the centre of each visible page link (outside the popup)?
+    probe = acc.evaluate("""acc => {
+      let root = acc, n = acc;
+      while (n && n !== document.body) { if (getComputedStyle(n).position === 'fixed') root = n; n = n.parentElement; }
+      const out = [];
+      for (const a of document.querySelectorAll('a[href]')) {
+        if (root.contains(a)) continue;
+        const r = a.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        out.push({href: a.getAttribute('href'), blocked: !(top && (top === a || a.contains(top))),
+                  top: top ? top.tagName + '.' + String(top.className).slice(0, 40) : null});
+        if (out.length >= 5) break;
+      }
+      return {root: root.tagName + '.' + String(root.className).slice(0, 60), links: out};
+    }""") if acc is not None else {"root": None, "links": []}
+    print(f"    popup root: {probe['root']}")
+    for l in probe["links"]:
+        print(f"    link {l['href'][:60]}: {'covered by ' + str(l['top']) if l['blocked'] else 'CLICKABLE'}")
+    blocked = bool(probe["links"]) and all(l["blocked"] for l in probe["links"])
     check(blocked is True, "links behind the popup can't be clicked")
 
     # 2. Accept closes it and it stays closed on another page
