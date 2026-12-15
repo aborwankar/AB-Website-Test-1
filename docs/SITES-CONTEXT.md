@@ -10,7 +10,8 @@ Last updated 12 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
 |---|---|---|---|
 | ankurborwankar.com | Cloudflare Pages project `ankurborwankar` | WordPress at wp.ankurborwankar.com | static since 11 Dec 2026 |
 | dictummedia.com | Cloudflare Pages project `dictummedia` | WordPress at wp.dictummedia.com | static since 12 Dec 2026 |
-| borwankarlaw.com, prenupindia.com, bobokart.com, dictumnews.com | WordPress on the cPanel server | same | not migrated |
+| borwankarlaw.com | WordPress on the cPanel server (preview: Pages project `borwankarlaw`, noindex) | WordPress at borwankarlaw.com (wp. at go-live) | migrating: staging since 15 Dec 2026, files in `sites/borwankarlaw/` |
+| prenupindia.com, bobokart.com, dictumnews.com | WordPress on the cPanel server | same | not migrated |
 
 All WordPress installs live on one shared cPanel account (Apache, server 103.14.121.95,
 reverse DNS `ns3-777m.333servers.com`). **dictummedia.com is the account's main domain**;

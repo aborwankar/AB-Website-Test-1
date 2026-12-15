@@ -7,7 +7,7 @@ on:
       site:
         description: "Which site to export"
         type: choice
-        options: [ankurborwankar, dictummedia]
+        options: [ankurborwankar, dictummedia, borwankarlaw]
         default: ankurborwankar
       source:
         description: "Override: WordPress address to crawl (blank = site default)"
@@ -60,6 +60,17 @@ jobs:
               SITE_DIR="sites/dictummedia"
               # Old temporary host left in the content by a past search-replace
               REPLACES="http://sh118.global.temp.domains/~dictumme=https://dictummedia.com|https://sh118.global.temp.domains/~dictumme=https://dictummedia.com|@sh118.global.temp.domains=@dictummedia.com|https%3A%2F%2Fwp.dictummedia.com=https%3A%2F%2Fdictummedia.com" ;;
+            borwankarlaw)
+              # Defaults in this file on purpose (repo variables belong to ankurborwankar).
+              # STAGING until go-live: crawls the live WordPress at borwankarlaw.com, root-relative
+              # links, noindex, preview at borwankarlaw.pages.dev. At go-live switch to
+              # SOURCE_URL=https://wp.borwankarlaw.com, TARGET_BASE=https://borwankarlaw.com, NOINDEX=false.
+              SOURCE_URL="https://borwankarlaw.com"
+              TARGET_BASE="relative"
+              PAGES_PROJECT="borwankarlaw"
+              NOINDEX="true"
+              SITE_DIR="sites/borwankarlaw"
+              REPLACES="" ;;
             *) echo "Unknown site: $SITE"; exit 1 ;;
           esac
           [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"

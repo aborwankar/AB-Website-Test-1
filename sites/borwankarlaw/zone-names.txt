@@ -1,0 +1,27 @@
+# Every hostname found in the borwankarlaw.com zone on ns3/ns4.777servers.com (cPanel),
+# from dns-report.yml on 15 Dec 2026 (zone transfer refused, so built from known cPanel names).
+# Used by dns-zonefile.yml and dns-compare.yml. Add wp.borwankarlaw.com once it exists in cPanel.
+# Mail records (MX, SPF, DKIM, mail/imap/pop/smtp, webmail, autodiscover/autoconfig, SRV) must stay
+# pointed at the cPanel server 103.14.121.95. There is no _dmarc record today.
+borwankarlaw.com
+www.borwankarlaw.com
+mail.borwankarlaw.com
+imap.borwankarlaw.com
+pop.borwankarlaw.com
+smtp.borwankarlaw.com
+webmail.borwankarlaw.com
+autoconfig.borwankarlaw.com
+autodiscover.borwankarlaw.com
+cpanel.borwankarlaw.com
+cpcalendars.borwankarlaw.com
+cpcontacts.borwankarlaw.com
+webdisk.borwankarlaw.com
+whm.borwankarlaw.com
+ftp.borwankarlaw.com
+default._domainkey.borwankarlaw.com
+_dmarc.borwankarlaw.com
+_autodiscover._tcp.borwankarlaw.com
+_caldav._tcp.borwankarlaw.com
+_caldavs._tcp.borwankarlaw.com
+_carddav._tcp.borwankarlaw.com
+_carddavs._tcp.borwankarlaw.com

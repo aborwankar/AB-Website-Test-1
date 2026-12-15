@@ -1,0 +1,14 @@
+# Redirects for borwankarlaw.com (static site), one per line:  /old-path/  /new-path-or-URL  code
+# Copied from Rank Math -> Redirections (all 3 active rules) on 2026-12-15.
+# #3: the Disclaimer Popup's Decline button goes to "disclaimer-decline" (plugin setting
+#     wpdp_decline_url), which Rank Math sends to Google with a 307. Keep it, or Decline 404s.
+/disclaimer-decline https://www.google.com 307
+/disclaimer-decline/ https://www.google.com 307
+# #2
+/about-us-copy /team/ 301
+/about-us-copy/ /team/ 301
+/team-2 /team/ 301
+/team-2/ /team/ 301
+# #1
+/practice-areas-services /practice-areas-legal-services/ 301
+/practice-areas-services/ /practice-areas-legal-services/ 301
