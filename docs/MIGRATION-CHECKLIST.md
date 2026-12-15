@@ -3,11 +3,14 @@
 The scripted way to move a WordPress site on the cPanel server to Cloudflare Pages, built from
 the borwankarlaw.com move (15 Dec 2026). Background and lessons: `docs/SITES-CONTEXT.md`.
 
-**Who does what:** **You** = steps that need your sign-in (about 15 minutes in all).
-**Claude** = Claude Code with this repo and the site's WordPress connector.
+**Who does what:** **You** = steps that need your sign-in (about 10 minutes in all).
+**Claude** = Claude Code with this repo and the site's WordPress (Easy MCP) connector.
 **Workflow** = `.github/workflows/migrate.yml` (Actions → "Migrate a site to Cloudflare"),
 inputs `site` (short name, e.g. `prenupindia`), `domain`, `phase`, and `confirm` (the domain again,
-for `zone` and `golive`).
+for `cpanel-prep`, `zone` and `golive`).
+
+**No SSH or WP-CLI on the server:** the host doesn't allow SSH and won't turn it on. Server work
+goes through the cPanel API (workflow), the WordPress connector, or a hand step below.
 
 ## One-time setup (you)
 
@@ -25,24 +28,36 @@ The existing `CLOUDFLARE_ACCOUNT_ID` secret is reused.
 Account Resources: your account. Zone Resources: **All zones from an account** → your account
 (a zone that doesn't exist yet can't be picked by name). The deploy token stays as it is.
 
+**cPanel:** cPanel → Security → Manage API Tokens → Create (name it e.g. `github-migrate`; an expiry
+date is fine). Save three repo secrets:
+
+| Secret | Value |
+|---|---|
+| `CPANEL_API_TOKEN` | the token cPanel shows once |
+| `CPANEL_USER` | your cPanel username (top right in cPanel) |
+| `CPANEL_URL` | `https://mail.dictummedia.com:2083` |
+
+A cPanel token can do everything your cPanel login can (all sites and mail on the account), so set
+an expiry or delete it after each migration. `phase=status` shows whether GitHub can reach cPanel
+on port 2083; if it can't, the cPanel steps fall back to doing them by hand.
+
 ## Steps
 
 | # | Who | Step |
 |---|---|---|
 | 1 | Claude | Run `phase=scaffold`. It writes the DNS report (reports branch) and commits `sites/<site>/` (site.env, zone-names.txt, redirects.txt, robots.txt, extra-urls.txt) and `wordpress/<site>/trigger-snippet.php` to main. |
-| 2 | Claude | Inventory through the WordPress connector: pages, forms, redirects (into redirects.txt), popups, caches. Run `deploy.yml site=<site>` (staging copy at `<site>.pages.dev`, noindex) and `check.yml`. |
-| 3 | **You** | **cPanel → Zone Editor:** set TTL 300 on @ A, www, mail A, MX, SPF TXT, DKIM TXT, autodiscover, autoconfig. **cPanel → Domains:** create `wp.<domain>` with the same document root; AutoSSL. Then wait out the old TTL (usually 4 hours). |
-| 4 | Claude | Run `phase=zone confirm=<domain>`. It adds any new names (wp.*) to zone-names.txt, builds the zone file from the current nameserver, creates the zone (Free, no auto-scan), imports it with every record DNS only, and runs the compare. Needs 0 differences. Note the two Cloudflare nameservers it prints. |
-| 5 | Claude, **you approve** | UpdraftPlus database backup, then the privileged search-replace `https://<domain>` → `https://wp.<domain>` (plain and JSON-escaped). **You approve the run in wp-admin.** |
+| 2 | Claude | Inventory through the WordPress connector: pages, forms, redirects (into redirects.txt), popups, caches. Run `deploy.yml site=<site>` (staging copy at `<site>.pages.dev`, noindex) and `check.yml` (add `disclaimer=yes` if the site has a disclaimer popup). |
+| 3 | Claude | Run `phase=cpanel-prep confirm=<domain>`: TTL 300 on @ A, www, mail A, MX, SPF, DKIM, autodiscover, autoconfig (values unchanged, read back), and `wp.<domain>` on the site's folder. It prints when the old TTL has run out (usually 4 hours). |
+| 4 | Claude | Run `phase=zone confirm=<domain>`. It adds the new wp.* names to zone-names.txt, builds the zone file from the current nameserver, creates the zone (Free, no auto-scan), imports it with every record DNS only, and runs the compare. Needs 0 differences. Note the two Cloudflare nameservers it prints. |
+| 5 | Claude, **you approve** | Through the WordPress connector: UpdraftPlus database backup (or you press Backup Now in UpdraftPlus), then the privileged search-replace `https://<domain>` → `https://wp.<domain>` (plain and JSON-escaped). **You approve the run in wp-admin.** |
 | 6 | **You** | **cPanel → File Manager →** `.htaccess` in the site's folder: add the block below (noindex for wp. only). |
-| 7 | Claude | Set `LIVE=true` in `sites/<site>/site.env`, commit, run `deploy.yml site=<site>`. |
+| 7 | Claude | Set `LIVE=true` in `sites/<site>/site.env`, commit, run `deploy.yml site=<site>`. Save `wordpress/<site>/trigger-snippet.php` in WPCode through the connector, **inactive**. |
 | 8 | **You** | **Hostinger → Domains → Nameservers:** the two Cloudflare nameservers from step 4. Tell Claude when done. |
-| 9 | Claude | When the zone is active: `phase=golive confirm=<domain>` (Pages custom domains for @ and www, www → root 301, CalDAV/CardDAV SRVs → mail.<domain>). Then `check.yml site=<site>` on / and one inner page. |
-| 10 | **You** | **cPanel → Zone Editor (old zone):** @ A → the two Cloudflare IPs Claude gives you, TTL 300 (for resolvers still on the old nameservers). |
-| 11 | **You** | **WPCode:** paste `wordpress/<site>/trigger-snippet.php` (title on its first line), activate. **wp-config.php** (above "That's all, stop editing!"): `define( 'AB_STATIC_GH_TOKEN', 'github_pat_...' );` |
-| 12 | **You** | Reconnect the site's WordPress connector at `https://wp.<domain>` (it loses its sign-in when the URL changes). |
-| 13 | **You** | Test email both ways: send to and from an address on the domain. |
-| 14 | **You** | **Search Console:** submit `/sitemap_index.xml`, remove sitemaps that no longer exist. **Cloudflare:** AI Crawl Control (nothing blocked, Bot Preference Sync off), Web Analytics, optional DMARC Management. **cPanel SSL/TLS Status:** exclude the names Cloudflare now serves from AutoSSL if it starts failing. |
+| 9 | Claude | When the zone is active: `phase=golive confirm=<domain>`. Cloudflare: Pages custom domains for @ and www, www → root 301, CalDAV/CardDAV SRVs → mail.<domain>. cPanel: the old zone's @ A → Cloudflare's IPs, TTL 300 (for resolvers still on the old nameservers). Then `check.yml site=<site>` on / and one inner page. |
+| 10 | **You** | **wp-config.php** (above "That's all, stop editing!"): `define( 'AB_STATIC_GH_TOKEN', 'github_pat_...' );`. Then switch the WPCode snippet from step 7 on. |
+| 11 | **You** | Reconnect the site's WordPress connector at `https://wp.<domain>` (it loses its sign-in when the URL changes). |
+| 12 | **You** | Test email both ways: send to and from an address on the domain. |
+| 13 | **You** | **Search Console:** submit `/sitemap_index.xml`, remove sitemaps that no longer exist. **Cloudflare:** AI Crawl Control (nothing blocked, Bot Preference Sync off), Web Analytics, optional DMARC Management. **cPanel SSL/TLS Status:** exclude the names Cloudflare now serves from AutoSSL if it starts failing. |
 
 `.htaccess` block for step 6 (replace the domain):
 
@@ -52,7 +67,8 @@ Account Resources: your account. Zone Resources: **All zones from an account** �
 </If>
 ```
 
-`phase=status` is read-only and safe at any time. `phase=compare` re-runs the DNS comparison.
+`phase=status` is read-only and safe at any time (Cloudflare and cPanel). `phase=compare` re-runs
+the DNS comparison.
 
 ## Brief to start the next migration
 
@@ -67,15 +83,18 @@ Approved up front, no need to ask again:
 1. Commits to main under sites/<site>/ and wordpress/<site>/ (and site.env LIVE=true at step 7);
    running migrate.yml (scaffold, status, compare), deploy.yml, check.yml and the DNS workflows.
 2. Reading the site through the connector.
-3. migrate.yml phase=zone for <domain> (new Free Cloudflare zone, every record DNS only).
-4. UpdraftPlus database backup, then the privileged search-replace https://<domain> ->
-   https://wp.<domain> (I still approve it in wp-admin).
-5. Once I say the nameservers are switched: migrate.yml phase=golive for <domain>.
+3. migrate.yml phase=cpanel-prep for <domain> (TTLs to 300, values unchanged; wp.<domain> subdomain).
+4. migrate.yml phase=zone for <domain> (new Free Cloudflare zone, every record DNS only).
+5. Through the connector: UpdraftPlus database backup, then the privileged search-replace
+   https://<domain> -> https://wp.<domain> (I still approve it in wp-admin), and saving the
+   deploy-trigger snippet in WPCode switched off.
+6. Once I say the nameservers are switched: migrate.yml phase=golive for <domain> (Cloudflare
+   domains, redirect and SRVs; old cPanel zone's @ A to Cloudflare).
 
 Not approved: deleting anything, changing mail records, anything that costs money, signing in
 anywhere in a browser. Ask me first for those.
 
-I'll do steps 3, 6, 8 and 10-14 myself. Tell me in one line when each one is due, and keep
+I'll do steps 6, 8 and 10-13 myself. Tell me in one line when each one is due, and keep
 updates short.
 ```
 
