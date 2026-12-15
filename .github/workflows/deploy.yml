@@ -68,7 +68,7 @@ jobs:
               PAGES_PROJECT="borwankarlaw"
               NOINDEX="false"
               SITE_DIR="sites/borwankarlaw"
-              REPLACES="https%3A%2F%2Fwp.borwankarlaw.com=https%3A%2F%2Fborwankarlaw.com" ;;
+              REPLACES='https%3A%2F%2Fwp.borwankarlaw.com=https%3A%2F%2Fborwankarlaw.com|"wp.borwankarlaw.com"="borwankarlaw.com"' ;;
             *) echo "Unknown site: $SITE"; exit 1 ;;
           esac
           [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"
