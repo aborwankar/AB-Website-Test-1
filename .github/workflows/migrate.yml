@@ -1,0 +1,143 @@
+name: Migrate a site to Cloudflare (scripted steps)
+
+# One workflow for the scriptable parts of moving a WordPress site to Cloudflare Pages.
+# Checklist and order: docs/MIGRATION-CHECKLIST.md. Phases:
+#   status    read-only: what Cloudflare has for the domain (default)
+#   scaffold  read-only DNS: DNS report + sites/<site>/ and wordpress/<site>/ files committed to main
+#   zone      Cloudflare: create the zone, import a zone file built from the current nameserver
+#             (every record DNS only), then compare the old nameserver with Cloudflare's
+#   compare   read-only: compare the current nameserver with Cloudflare's again
+#   golive    Cloudflare, after the nameserver switch: Pages custom domains, www->root rule, SRVs
+# Needs repo secrets CLOUDFLARE_MIGRATE_TOKEN (permissions in the checklist) and CLOUDFLARE_ACCOUNT_ID.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Short site name = Pages project, e.g. prenupindia"
+        required: true
+      domain:
+        description: "Domain, e.g. prenupindia.com"
+        required: true
+      phase:
+        type: choice
+        options: [status, scaffold, zone, compare, golive]
+        default: status
+      confirm:
+        description: "For zone and golive: type the domain again"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: migrate-${{ inputs.domain }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      old_ns: ${{ steps.v.outputs.old_ns }}
+    steps:
+      - id: v
+        env:
+          SITE: ${{ inputs.site }}
+          DOMAIN: ${{ inputs.domain }}
+          PHASE: ${{ inputs.phase }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [[ "$SITE" =~ ^[a-z0-9-]+$ ]] || { echo "site must be lower-case letters, digits, -"; exit 1; }
+          [[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || { echo "domain looks wrong"; exit 1; }
+          if [[ "$PHASE" == zone || "$PHASE" == golive ]] && [ "$CONFIRM" != "$DOMAIN" ]; then
+            echo "Type the domain in 'confirm' to run $PHASE"; exit 1; fi
+          echo "old_ns=$(dig +short NS "$DOMAIN" | sed 's/\.$//' | sort | head -1)" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: check
+    if: inputs.phase == 'scaffold'
+    uses: ./.github/workflows/dns-report.yml
+    with:
+      domains: ${{ inputs.domain }}
+      extra: ""
+      look_for: ${{ inputs.site }}
+
+  scaffold:
+    needs: check
+    if: inputs.phase == 'scaffold'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe names, build preview zone file, make the site folders
+        env:
+          SITE: ${{ inputs.site }}
+          DOMAIN: ${{ inputs.domain }}
+          NS: ${{ needs.check.outputs.old_ns }}
+        run: |
+          scripts/migrate/probe_names.sh "$DOMAIN" "$NS" > /tmp/names.txt
+          scripts/migrate/zonefile.sh /tmp/names.txt "$NS" > /tmp/zonefile.txt
+          { echo "### $DOMAIN on $NS"; echo "Names: $(wc -l < /tmp/names.txt), records: $(wc -l < /tmp/zonefile.txt)";
+            echo '```'; cut -f1,4,5 /tmp/zonefile.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          scripts/migrate/scaffold.sh "$SITE" "$DOMAIN" /tmp/names.txt
+          git config user.name "migrate-bot"; git config user.email "migrate-bot@users.noreply.github.com"
+          git add "sites/$SITE" "wordpress/$SITE"
+          git commit -qm "$SITE: scaffold for $DOMAIN (migrate.yml run ${{ github.run_id }})"
+          git pull -q --rebase origin main && git push -q origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zonefile-preview
+          path: /tmp/zonefile.txt
+
+  cloudflare:
+    needs: check
+    if: inputs.phase == 'status' || inputs.phase == 'zone' || inputs.phase == 'compare' || inputs.phase == 'golive'
+    runs-on: ubuntu-latest
+    outputs:
+      ns: ${{ steps.cf.outputs.ns }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refresh the name list and build the zone file from the current nameserver
+        if: inputs.phase == 'zone'
+        env:
+          SITE: ${{ inputs.site }}
+          DOMAIN: ${{ inputs.domain }}
+          NS: ${{ needs.check.outputs.old_ns }}
+        run: |
+          case "$NS" in *.ns.cloudflare.com) echo "Nameservers already point at Cloudflare; nothing to import"; exit 1;; esac
+          f="sites/$SITE/zone-names.txt"; [ -f "$f" ] || { echo "Run the scaffold phase first"; exit 1; }
+          scripts/migrate/probe_names.sh "$DOMAIN" "$NS" > /tmp/probed.txt
+          new=$(grep -vxF -f <(grep -v '^#' "$f") /tmp/probed.txt || true)
+          if [ -n "$new" ]; then
+            echo "$new" >> "$f"; echo "Added to $f:"; echo "$new"
+            git config user.name "migrate-bot"; git config user.email "migrate-bot@users.noreply.github.com"
+            git add "$f" && git commit -qm "$SITE: new names in zone-names.txt" && git pull -q --rebase origin main && git push -q origin HEAD:main
+          fi
+          scripts/migrate/zonefile.sh "$f" "$NS" > zonefile.txt
+          echo "Zone file: $(wc -l < zonefile.txt) records"; cut -f4 zonefile.txt | sort | uniq -c
+      - id: cf
+        name: Cloudflare API
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_MIGRATE_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE: ${{ inputs.site }}
+          DOMAIN: ${{ inputs.domain }}
+          PHASE: ${{ inputs.phase }}
+        run: |
+          [ -n "$CF_TOKEN" ] || { echo "Add the CLOUDFLARE_MIGRATE_TOKEN repo secret first"; exit 1; }
+          p=$PHASE; [ "$p" = compare ] && p=status
+          scripts/migrate/cf.sh "$p" "$SITE" "$DOMAIN" zonefile.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: inputs.phase == 'zone'
+        with:
+          name: zonefile
+          path: zonefile.txt
+
+  compare:
+    needs: [check, cloudflare]
+    if: (inputs.phase == 'zone' || inputs.phase == 'compare') && needs.cloudflare.outputs.ns != ''
+    uses: ./.github/workflows/dns-compare.yml
+    with:
+      zone: ${{ inputs.domain }}
+      names_file: sites/${{ inputs.site }}/zone-names.txt
+      old_ns: ${{ needs.check.outputs.old_ns }}
+      new_ns: ${{ needs.cloudflare.outputs.ns }}
+      expect_different: ""
