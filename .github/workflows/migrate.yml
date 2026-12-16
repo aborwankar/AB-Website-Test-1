@@ -181,6 +181,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # pip on the runner's system Python installs to the user folder, which python3 -I ignores
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Submit the sitemap
         env:
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
