@@ -1,0 +1,47 @@
+<!-- Prenup India disclaimer popup (replaces the Disclaimer Popup plugin).
+     WPCode: HTML snippet, Site Wide Footer. No jQuery or libraries; uses the browser's own <dialog>.
+     Accept: remembered for 1 day (cookie pi_disclaimer), as the plugin was set. Decline: /disclaimer-decline. -->
+<dialog id="pi-disclaimer" aria-labelledby="pi-disclaimer-title">
+  <p id="pi-disclaimer-title" class="pi-d-title">Disclaimer</p>
+  <p>The user acknowledges that:</p>
+  <ol>
+    <li>Any information obtained or downloaded by the user from our website (prenupindia.com) does not amount to any form of legal opinion or legal advice. By using this service, you agree that the website and its operators will not be held liable for any errors, omissions, or legal issues that arise from the use or enforcement of the prenuptial or quasi-prenuptial agreement, or any other documents issued.</li>
+    <li>While we strive to provide useful tools, we make no claims or guarantees about the applicability, enforceability, or validity of any prenuptial agreement or other document created on this platform. The legal framework concerning prenuptial agreements in India is currently evolving. You agree to assume full responsibility for ensuring the agreement and other documents comply with applicable laws in your jurisdiction and to seek legal counsel before entering into any agreement.</li>
+    <li>Prenuptial agreements are not legally binding in India and may not be enforceable in Indian courts.</li>
+    <li>Our website uses cookies to improve your user experience. By using our site, you agree to our use of cookies. To find out more, please see our <a href="/terms-conditions/">Terms &amp; Conditions</a> and <a href="/privacy-policy/">Privacy Policy</a>.</li>
+    <li>The information contained in this website is the intellectual property of Prenup India.</li>
+  </ol>
+  <p>By clicking "Accept" or using this website, you confirm that you have read, understood, and accepted these terms. If you "Decline" you will be redirected away from the website.</p>
+  <div class="pi-d-buttons">
+    <button type="button" id="pi-disclaimer-accept" autofocus>Accept</button>
+    <button type="button" id="pi-disclaimer-decline">Decline</button>
+  </div>
+</dialog>
+<style>
+#pi-disclaimer{max-width:650px;width:calc(100% - 32px);max-height:calc(100% - 32px);overflow:auto;padding:24px 28px;border:0;border-radius:4px;background:#fff;color:#333;font:13px/1.55 Roboto,Arial,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+#pi-disclaimer::backdrop{background:rgba(11,11,11,.8)}
+#pi-disclaimer p,#pi-disclaimer ol{margin:0 0 12px}
+#pi-disclaimer ol{padding-left:22px}
+#pi-disclaimer li{margin-bottom:4px}
+#pi-disclaimer .pi-d-title{text-align:center;font-weight:700;font-size:15px}
+#pi-disclaimer a{color:#D21043;text-decoration:underline}
+#pi-disclaimer .pi-d-buttons{display:flex;gap:16px;justify-content:center;margin-top:16px}
+#pi-disclaimer button{min-width:120px;padding:8px 20px;border:2px solid #8a134c;border-radius:4px;background:#fff;color:#8a134c;font:600 15px/1.2 Roboto,Arial,sans-serif;text-transform:uppercase;cursor:pointer}
+#pi-disclaimer button:hover,#pi-disclaimer button:focus-visible{background:#8a134c;color:#fff;outline:none}
+</style>
+<script>
+(function () {
+  var d = document.getElementById('pi-disclaimer');
+  if (!d || typeof d.showModal !== 'function') return;
+  if (/(?:^|;\s*)pi_disclaimer=1/.test(document.cookie)) return;
+  d.addEventListener('cancel', function (e) { e.preventDefault(); }); // Esc doesn't dismiss it
+  document.getElementById('pi-disclaimer-accept').addEventListener('click', function () {
+    document.cookie = 'pi_disclaimer=1; max-age=86400; path=/; SameSite=Lax';
+    d.close();
+  });
+  document.getElementById('pi-disclaimer-decline').addEventListener('click', function () {
+    location.href = '/disclaimer-decline';
+  });
+  d.showModal();
+})();
+</script>
