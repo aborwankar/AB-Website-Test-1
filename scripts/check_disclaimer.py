@@ -74,7 +74,9 @@ def _route(route):
             return route.fulfill(response=resp, body="/* old disclaimer plugin script removed for preview */")
         return route.fulfill(response=resp, body=body)
     body = INLINE_SCRIPT_RE.sub(lambda m: "" if _plugin_script(m.group(0)) else m.group(0), body)
-    body = body.replace("</body>", '<style>#wp-disclaimer-popup{display:none!important}</style>' + INJECT_HTML + "</body>", 1)
+    i = body.lower().rfind("</body>")
+    extra = '<style>#wp-disclaimer-popup{display:none!important}</style>' + INJECT_HTML
+    body = body[:i] + extra + body[i:] if i >= 0 else body + extra
     return route.fulfill(response=resp, body=body)
 
 
@@ -113,6 +115,9 @@ with sync_playwright() as pw:
     ctx, page = new_page(browser, errors)
     page.goto(url, wait_until="load", timeout=60000)
     acc = button(page, accept_text)
+    if INJECT_HTML:
+        print("    preview:", page.evaluate("""() => { const d = document.getElementById('pi-disclaimer');
+            return d ? ('dialog found, open=' + d.open + ', cookie=' + document.cookie.slice(0, 80)) : 'dialog NOT in page'; }"""))
     check(acc is not None, f"popup with '{accept_text}' shows on the first visit")
     if os.environ.get("DISCLAIMER_SHOTS") and acc is not None:
         page.wait_for_timeout(800)
