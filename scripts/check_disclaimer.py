@@ -117,7 +117,14 @@ with sync_playwright() as pw:
     acc = button(page, accept_text)
     if INJECT_HTML:
         print("    preview:", page.evaluate("""() => { const d = document.getElementById('pi-disclaimer');
-            return d ? ('dialog found, open=' + d.open + ', cookie=' + document.cookie.slice(0, 80)) : 'dialog NOT in page'; }"""))
+            if (!d) return 'dialog NOT in page';
+            const cs = getComputedStyle(d), r = d.getBoundingClientRect(), b = document.getElementById('pi-disclaimer-accept');
+            const bs = b ? getComputedStyle(b) : null, br = b ? b.getBoundingClientRect() : null;
+            return 'open=' + d.open + ' display=' + cs.display + ' vis=' + cs.visibility + ' op=' + cs.opacity + ' pos=' + cs.position
+              + ' rect=' + [r.x, r.y, r.width, r.height].map(Math.round) + ' z=' + cs.zIndex
+              + ' | button display=' + (bs && bs.display) + ' vis=' + (bs && bs.visibility) + ' rect=' + (br && [br.x, br.y, br.width, br.height].map(Math.round))
+              + ' text=' + (b && JSON.stringify(b.innerText)); }"""))
+        page.screenshot(path="shot-popup-debug.png")
     check(acc is not None, f"popup with '{accept_text}' shows on the first visit")
     if os.environ.get("DISCLAIMER_SHOTS") and acc is not None:
         page.wait_for_timeout(800)
