@@ -24,6 +24,9 @@ on:
       element:
         description: "CSS selector: screenshot that element on the live site and the copy (desktop and mobile)"
         default: ""
+      grep:
+        description: "Regex: print each match (with 300 characters either side) from this page's HTML on the copy"
+        default: ""
       lighthouse:
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
         default: "no"
@@ -80,6 +83,13 @@ jobs:
           PAGE_PATH: ${{ inputs.path }}
           SEL: ${{ inputs.element }}
         run: python3 -I scripts/shot_element.py "$SEL" "${LIVE_URL%/}$PAGE_PATH" "${COPY_URL%/}$PAGE_PATH"
+      - name: Grep the copy's HTML
+        if: always() && inputs.grep != '' && env.COPY_URL != ''
+        env:
+          PAGE_PATH: ${{ inputs.path }}
+          RX: ${{ inputs.grep }}
+        run: |
+          curl -s "${COPY_URL%/}$PAGE_PATH" | tr '\n' ' ' | grep -oE ".{0,300}($RX).{0,300}" | head -40 || echo "no match"
       - name: Lighthouse (mobile and desktop)
         if: always() && inputs.lighthouse == 'yes' && env.COPY_URL != ''
         env:

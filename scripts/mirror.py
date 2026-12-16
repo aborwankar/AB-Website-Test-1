@@ -93,7 +93,22 @@ TAB_TITLE_RE = re.compile(
     r'<(h[1-6]|p|span)(\s[^>]*class="elementor-tab-title[^"]*"[^>]*role="button"[^>]*)>(.*?)</\1>', re.S)
 
 
+# Images marked fetchpriority="low" (Image Prioritizer: not in the first screen) but without
+# loading="lazy" still download at once, even in sections hidden on this device. Lazy-load them.
+IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
+
+
+def lazy_low_priority_images(html):
+    def fix(m):
+        tag = m.group(0)
+        if 'fetchpriority="low"' in tag and "loading=" not in tag:
+            return '<img loading="lazy"' + tag[4:]
+        return tag
+    return IMG_TAG_RE.sub(fix, html)
+
+
 def fix_elementor_markup(html):
+    html = lazy_low_priority_images(html)
     html = ACCORDION_LINK_RE.sub(r'<span class="\1">\2</span>', html)
     html = TAB_TITLE_RE.sub(r'<div\2>\3</div>', html)
     if ("elementor-accordion" in html or "elementor-toggle" in html) and "static-export-aria-fix" not in html:
