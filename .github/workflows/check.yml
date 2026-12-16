@@ -21,6 +21,9 @@ on:
       disclaimer:
         description: "yes = also test the disclaimer popup on the copy at this path (shows, blocks, Accept persists, Decline leaves)"
         default: "no"
+      element:
+        description: "CSS selector: screenshot that element on the live site and the copy (desktop and mobile)"
+        default: ""
       lighthouse:
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
         default: "no"
@@ -64,12 +67,19 @@ jobs:
           [ -n "$IN_LIVE" ] && LIVE="$IN_LIVE"
           [ -n "$IN_COPY" ] && COPY="$IN_COPY"
           echo "COPY_URL=$COPY" >> "$GITHUB_ENV"
+          echo "LIVE_URL=$LIVE" >> "$GITHUB_ENV"
           python3 -I scripts/check_page.py "$LIVE" "$PAGE_PATH" "$COPY" "$LEAK"
       - name: Disclaimer popup test
         if: always() && inputs.disclaimer == 'yes' && env.COPY_URL != ''
         env:
           PAGE_PATH: ${{ inputs.path }}
         run: python3 -I scripts/check_disclaimer.py "${COPY_URL%/}$PAGE_PATH"
+      - name: Element screenshots
+        if: always() && inputs.element != '' && env.COPY_URL != ''
+        env:
+          PAGE_PATH: ${{ inputs.path }}
+          SEL: ${{ inputs.element }}
+        run: python3 -I scripts/shot_element.py "$SEL" "${LIVE_URL%/}$PAGE_PATH" "${COPY_URL%/}$PAGE_PATH"
       - name: Lighthouse (mobile and desktop)
         if: always() && inputs.lighthouse == 'yes' && env.COPY_URL != ''
         env:
