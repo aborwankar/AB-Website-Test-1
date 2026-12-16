@@ -6,6 +6,7 @@ import sys
 
 rep = json.load(open(sys.argv[1]))
 label = sys.argv[2] if len(sys.argv) > 2 else ""
+LIMIT = 15
 print(f"===== Lighthouse {label}: {rep.get('finalDisplayedUrl') or rep.get('finalUrl')} =====")
 cats = rep["categories"]
 print("Scores: " + ", ".join(f"{c['title']} {round((c['score'] or 0) * 100)}" for c in cats.values()))
@@ -37,11 +38,15 @@ for cid, c in cats.items():
             continue
         print(f"\n[{cid}] {a['id']}: {a['title']} (score {a['score']}) {a.get('displayValue', '')}")
         items = (a.get("details") or {}).get("items", [])
-        for it in items[:6]:
+        for it in items[:LIMIT]:
             n = it.get("node") or {}
             parts = []
             if n:
                 parts.append(n.get("snippet", "")[:180])
+                if n.get("explanation"):
+                    parts.append(n["explanation"].replace("\n", " ")[:260])
+                if n.get("selector"):
+                    parts.append("sel=" + n["selector"][:120])
             for f in ("url", "source", "label"):
                 v = it.get(f)
                 if isinstance(v, str):
@@ -54,5 +59,5 @@ for cid, c in cats.items():
             if not any(parts):
                 parts = [json.dumps({k: v for k, v in it.items() if isinstance(v, (str, int, float))})[:200]]
             print("   - " + " | ".join(p for p in parts if p))
-        if len(items) > 6:
-            print(f"   ... and {len(items) - 6} more")
+        if len(items) > LIMIT:
+            print(f"   ... and {len(items) - LIMIT} more")
