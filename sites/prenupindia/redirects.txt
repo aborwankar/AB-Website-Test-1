@@ -130,3 +130,8 @@
 # #1
 /about-us /about 301
 /about-us/ /about 301
+# Broken internal links found in the export (16 Dec 2026), per Ankur
+/blog/why-should-you-notarize-prenup-can-you-register-prenup-india /blog/why-should-you-notarize-prenup-india-can-you-register-prenuptial-agreement/ 301
+/blog/why-should-you-notarize-prenup-can-you-register-prenup-india/ /blog/why-should-you-notarize-prenup-india-can-you-register-prenuptial-agreement/ 301
+/blog/is-a-prenup-only-for-rich-people-wealthy-couples-debunking-the-myth /blog/is-prenup-only-for-rich-people-wealthy-couples-debunking-myth/ 301
+/blog/is-a-prenup-only-for-rich-people-wealthy-couples-debunking-the-myth/ /blog/is-prenup-only-for-rich-people-wealthy-couples-debunking-myth/ 301
