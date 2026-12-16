@@ -3,7 +3,8 @@
 # Usage: cf.sh <phase> <site> <domain> [zonefile]
 #   status  read-only: zone status, nameservers, records, proxied names, Pages domains, redirect
 #   zone    create the zone (Free, no auto-scan) if missing; import the zone file with every
-#           record DNS only (only when the zone has no records yet). Prints the nameservers.
+#           record DNS only. If the zone already has records, import only the ones it lacks
+#           (zonediff.py; nothing is deleted). Prints the nameservers.
 #   golive  needs the zone active (nameservers switched): Pages custom domains for @ and www
 #           (proxied CNAMEs to <project>.pages.dev), www->root 301 Redirect Rule, and
 #           CalDAV/CardDAV SRV records at the apex repointed to mail.<domain>.
@@ -52,7 +53,24 @@ zone)
     for id in $(records "$Z" "&proxied=true" | jq -r '.result[].id'); do
       cf PATCH "/zones/$Z/dns_records/$id" '{"proxied":false}' >/dev/null; echo "Set record $id to DNS only"; done
   else
-    echo "Zone already has $N records; import skipped so nothing is duplicated"
+    # The zone was made earlier (perhaps with Cloudflare's own record scan): add only what it lacks
+    echo "Zone already has $N records; comparing with the zone file"
+    [ -s "$ZFILE" ] || { echo "Zone file $ZFILE missing or empty"; exit 1; }
+    records "$Z" "" > /tmp/cf-records.json
+    python3 -I "$(dirname "$0")/zonediff.py" "$ZFILE" /tmp/cf-records.json > /tmp/missing.zone
+    if [ -s /tmp/missing.zone ]; then
+      body=$(curl -sS -X POST "$API/zones/$Z/dns_records/import" -H "Authorization: Bearer $CF_TOKEN" \
+        -F "file=@/tmp/missing.zone" -F "proxied=false")
+      [ "$(jq -r .success <<<"$body")" = "true" ] || { echo "Import failed: $(jq -c .errors <<<"$body")"; exit 1; }
+      echo "Imported the missing records: $(jq -c '.result|{recs_added,total_records_parsed}' <<<"$body")"
+    else
+      echo "Nothing missing"
+    fi
+    # Before the nameservers move, keep every record DNS only (golive proxies @ and www to Pages)
+    if [ "$(cf GET "/zones/$Z" | jq -r .result.status)" != "active" ]; then
+      for id in $(records "$Z" "&proxied=true" | jq -r '.result[].id'); do
+        cf PATCH "/zones/$Z/dns_records/$id" '{"proxied":false}' >/dev/null; echo "Set record $id to DNS only"; done
+    fi
   fi
   say_ns "$Z"
   ;;
