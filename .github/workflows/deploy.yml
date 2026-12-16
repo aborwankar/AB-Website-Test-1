@@ -127,4 +127,24 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           rm -f site/.export-failures.txt
+          # Optional per-site Pages Functions (sites/<site>/functions) and the routes that reach them.
+          rm -rf functions
+          if [ -d "$SITE_DIR/functions" ]; then
+            cp -r "$SITE_DIR/functions" functions
+            if [ -f "$SITE_DIR/_routes.json" ]; then cp "$SITE_DIR/_routes.json" site/_routes.json; fi
+            echo "Pages Functions from $SITE_DIR/functions:"; find functions -type f
+          fi
           npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true
+
+      - name: Check the admin-ajax stub answers (sites with Pages Functions only)
+        if: hashFiles(format('{0}/functions/wp-admin/[file].js', env.SITE_DIR)) != ''
+        run: |
+          url="https://$PAGES_PROJECT.pages.dev/wp-admin/admin-ajax.php"
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -sS -m 20 -X POST -d action=eael_get_token -w ' HTTP%{http_code}' "$url" || true)
+            echo "try $i: $body"
+            case "$body" in *'"success":true'*HTTP200) echo "OK: $url answers"; exit 0;; esac
+            sleep 10
+          done
+          echo "::error::$url did not answer with the stub"; exit 1
+
