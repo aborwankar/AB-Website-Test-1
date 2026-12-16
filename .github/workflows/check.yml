@@ -27,6 +27,9 @@ on:
       grep:
         description: "Regex: print each match (with 300 characters either side) from this page's HTML on the copy"
         default: ""
+      recolour:
+        description: "Colour preview on the copy: '#from1,#from2=#to|selector1|selector2' (before/after screenshots, nothing changes on the site)"
+        default: ""
       lighthouse:
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
         default: "no"
@@ -90,6 +93,14 @@ jobs:
           RX: ${{ inputs.grep }}
         run: |
           curl -s "${COPY_URL%/}$PAGE_PATH" | tr '\n' ' ' | grep -oE ".{0,300}($RX).{0,300}" | head -40 || echo "no match"
+      - name: Colour preview
+        if: always() && inputs.recolour != '' && env.COPY_URL != ''
+        env:
+          PAGE_PATH: ${{ inputs.path }}
+          RC: ${{ inputs.recolour }}
+        run: |
+          MAP="${RC%%|*}"; SELS="${RC#*|}"
+          python3 -I scripts/recolour_preview.py "${COPY_URL%/}$PAGE_PATH" "$MAP" "$SELS"
       - name: Lighthouse (mobile and desktop)
         if: always() && inputs.lighthouse == 'yes' && env.COPY_URL != ''
         env:

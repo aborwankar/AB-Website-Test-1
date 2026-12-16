@@ -445,9 +445,49 @@ class Exporter:
                 frontier = nxt
 
         self.add_plugin_chunks()
+        self.prune_broken_srcset()
         self.write_404()
         self.write_extras()
         self.report()
+
+    SRCSET_RE = re.compile(r'(\s(?:data-)?srcset=")([^"]*)(")')
+
+    def prune_broken_srcset(self):
+        """Drop srcset candidates whose file WordPress answered 404 (e.g. an Elementor custom
+        thumbnail recorded under the wrong path), so a browser never picks a broken image."""
+        broken = {urllib.parse.urlsplit(u).path for u, e in self.failed if e == "HTTP 404"}
+        if not broken:
+            return
+        fixed_files = dropped = 0
+        for dest in list(self.saved):
+            if not dest.endswith(".html"):
+                continue
+            try:
+                with open(dest, encoding="utf-8") as f:
+                    html = f.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            count = 0
+
+            def fix(m):
+                nonlocal count
+                keep = []
+                for cand in m.group(2).split(","):
+                    url = cand.strip().split(" ")[0]
+                    if url and urllib.parse.unquote(urllib.parse.urlsplit(url).path) in broken:
+                        count += 1
+                        continue
+                    keep.append(cand.strip())
+                return m.group(1) + ", ".join(keep) + m.group(3)
+
+            new = self.SRCSET_RE.sub(fix, html)
+            if count:
+                with open(dest, "w", encoding="utf-8") as f:
+                    f.write(new)
+                fixed_files += 1
+                dropped += count
+        if dropped:
+            log(f"Removed {dropped} broken srcset entries from {fixed_files} pages")
 
     def add_plugin_chunks(self):
         """
