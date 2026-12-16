@@ -10,7 +10,7 @@ with sync_playwright() as p:
     for name, url in pages.items():
         for w, tag in ((1366, ""), (390, "-mobile")):
             pg = b.new_page(viewport={"width": w, "height": 900})
-            pg.goto(url, wait_until="networkidle", timeout=60000)
+            pg.goto(url, wait_until="load", timeout=60000)
             # dismiss a blocking disclaimer popup if there is one
             for t in ("Accept", "I Agree", "I agree"):
                 try:
@@ -18,8 +18,9 @@ with sync_playwright() as p:
                     break
                 except Exception:
                     pass
-            el = pg.locator(sel).first
-            el.scroll_into_view_if_needed(timeout=10000)
+            el = pg.locator(f"{sel} >> visible=true").first
+            el.wait_for(state="visible", timeout=15000)
+            el.evaluate("e => e.scrollIntoView({block: 'center'})")
             pg.wait_for_timeout(1500)
             el.screenshot(path=f"shot-el-{name}{tag}.png")
             print(f"{name}{tag}: {el.bounding_box()}")
