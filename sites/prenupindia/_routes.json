@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "include": ["/wp-admin/admin-ajax.php"],
+  "exclude": []
+}
