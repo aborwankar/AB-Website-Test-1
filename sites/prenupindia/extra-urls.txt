@@ -1,2 +1,9 @@
 # Extra pages or files the exporter should always fetch for prenupindia.com, one per line.
 /page-sitemap.xml
+# Elementor loads these chunks on demand, so the crawler never sees a link to them (16 Dec 2026:
+# the preview's console showed "failed to load chunk" for each).
+/wp-content/plugins/elementor/assets/js/chunks/accordion.min.js
+/wp-content/plugins/elementor/assets/js/chunks/background-slideshow.min.js
+/wp-content/plugins/elementor/assets/js/chunks/background-video.min.js
+/wp-content/plugins/elementor/assets/js/chunks/section-stretched-section.min.js
+/wp-content/plugins/elementor/assets/js/chunks/text-editor.min.js
