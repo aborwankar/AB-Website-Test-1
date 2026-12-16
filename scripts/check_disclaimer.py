@@ -33,14 +33,16 @@ def check(ok, msg):
 def button(page, text, timeout=10000):
     """The visible element whose own text is exactly `text` (button, link or span)."""
     loc = page.get_by_text(re.compile(rf"^\s*{re.escape(text)}\s*$", re.I))
-    try:
-        loc.first.wait_for(state="visible", timeout=timeout)
-    except Exception:
-        return None
-    for i in range(loc.count()):
-        if loc.nth(i).is_visible():
-            return loc.nth(i)
-    return None
+    # Wait for any visible match: a hidden copy (e.g. an unused template) may come first.
+    waited = 0
+    while True:
+        for i in range(loc.count()):
+            if loc.nth(i).is_visible():
+                return loc.nth(i)
+        if waited >= timeout:
+            return None
+        page.wait_for_timeout(250)
+        waited += 250
 
 
 INJECT = os.environ.get("DISCLAIMER_INJECT", "")
@@ -115,16 +117,6 @@ with sync_playwright() as pw:
     ctx, page = new_page(browser, errors)
     page.goto(url, wait_until="load", timeout=60000)
     acc = button(page, accept_text)
-    if INJECT_HTML:
-        print("    preview:", page.evaluate("""() => { const d = document.getElementById('pi-disclaimer');
-            if (!d) return 'dialog NOT in page';
-            const cs = getComputedStyle(d), r = d.getBoundingClientRect(), b = document.getElementById('pi-disclaimer-accept');
-            const bs = b ? getComputedStyle(b) : null, br = b ? b.getBoundingClientRect() : null;
-            return 'open=' + d.open + ' display=' + cs.display + ' vis=' + cs.visibility + ' op=' + cs.opacity + ' pos=' + cs.position
-              + ' rect=' + [r.x, r.y, r.width, r.height].map(Math.round) + ' z=' + cs.zIndex
-              + ' | button display=' + (bs && bs.display) + ' vis=' + (bs && bs.visibility) + ' rect=' + (br && [br.x, br.y, br.width, br.height].map(Math.round))
-              + ' text=' + (b && JSON.stringify(b.innerText)); }"""))
-        page.screenshot(path="shot-popup-debug.png")
     check(acc is not None, f"popup with '{accept_text}' shows on the first visit")
     if os.environ.get("DISCLAIMER_SHOTS") and acc is not None:
         page.wait_for_timeout(800)
