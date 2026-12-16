@@ -137,8 +137,8 @@ jobs:
           npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true
 
       - name: Check the admin-ajax stub answers (sites with Pages Functions only)
-        if: hashFiles(format('{0}/functions/wp-admin/[file].js', env.SITE_DIR)) != ''
         run: |
+          if [ ! -f "$SITE_DIR/functions/wp-admin/[file].js" ]; then echo "No admin-ajax stub for $SITE; nothing to check"; exit 0; fi
           url="https://$PAGES_PROJECT.pages.dev/wp-admin/admin-ajax.php"
           for i in 1 2 3 4 5 6; do
             body=$(curl -sS -m 20 -X POST -d action=eael_get_token -w ' HTTP%{http_code}' "$url" || true)
