@@ -69,6 +69,37 @@ def log(*a):
     print(*a, flush=True)
 
 
+
+# ---------- Elementor markup fixes (PageSpeed / Lighthouse) ----------
+# Accordion and Toggle titles wrap the text in <a tabindex="0"> with no href: a second tab stop
+# inside the role="button" title, and an uncrawlable link to Lighthouse. A span keeps the class
+# (and so Elementor's title styles) without either problem.
+ACCORDION_LINK_RE = re.compile(
+    r'<a\s+class="(elementor-(?:accordion|toggle)-title)"(?:\s+tabindex="0")?\s*>(.*?)</a>', re.S)
+# Elementor's tabs script also sets aria-selected on those role="button" titles when one opens,
+# which role="button" doesn't allow. This removes it whenever it is set.
+ARIA_FIX_JS = (
+    '<script id="static-export-aria-fix">(function(){'
+    'var s=\'.elementor-accordion .elementor-tab-title[role="button"][aria-selected],'
+    '.elementor-toggle .elementor-tab-title[role="button"][aria-selected]\';'
+    'function f(){document.querySelectorAll(s).forEach(function(e){e.removeAttribute("aria-selected")})}'
+    'f();new MutationObserver(f).observe(document.documentElement,'
+    '{subtree:true,attributes:true,attributeFilter:["aria-selected"]})})();</script>')
+
+
+# The title itself is a heading (h6 etc., the widget's "Title HTML Tag") with role="button",
+# which a heading can't take. A div keeps the class, the role and the styles bound to the class.
+TAB_TITLE_RE = re.compile(
+    r'<(h[1-6]|p|span)(\s[^>]*class="elementor-tab-title[^"]*"[^>]*role="button"[^>]*)>(.*?)</\1>', re.S)
+
+
+def fix_elementor_markup(html):
+    html = ACCORDION_LINK_RE.sub(r'<span class="\1">\2</span>', html)
+    html = TAB_TITLE_RE.sub(r'<div\2>\3</div>', html)
+    if ("elementor-accordion" in html or "elementor-toggle" in html) and "static-export-aria-fix" not in html:
+        html = re.sub(r"(</body>)", ARIA_FIX_JS.replace("\\", "\\\\") + r"\1", html, count=1, flags=re.I)
+    return html
+
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
                  plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100):
@@ -323,6 +354,8 @@ class Exporter:
                 # LiteSpeed's deferred inline scripts are base64 data URIs; their URLs need the same treatment
                 text, more = self.rewrite_data_scripts(text, url)
                 links = list(links) + more
+            if kind == "html":
+                text = fix_elementor_markup(text)
             if kind == "html":
                 # Lets scripts tell the static copy from WordPress (e.g. the form handler)
                 text = re.sub(r"(<head(?:\s[^>]*)?>)", r'\1<meta name="static-export" content="1">', text, count=1, flags=re.I)
