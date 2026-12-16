@@ -69,7 +69,9 @@ def _route(route):
     req = route.request
     if urlparse(req.url).hostname != host or req.resource_type not in ("document", "script"):
         return route.continue_()
-    resp = route.fetch()
+    resp = route.fetch(max_redirects=0)
+    if 300 <= resp.status < 400:
+        return route.fulfill(response=resp)  # let the browser follow redirects itself (e.g. Decline -> off-site)
     body = resp.text()
     if req.resource_type == "script":
         if "wpdp" in body or "wp-disclaimer-popup" in body:
