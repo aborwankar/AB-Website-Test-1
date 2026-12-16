@@ -87,8 +87,15 @@ ARIA_FIX_JS = (
     '{subtree:true,attributes:true,attributeFilter:["aria-selected"]})})();</script>')
 
 
+# The title itself is a heading (h6 etc., the widget's "Title HTML Tag") with role="button",
+# which a heading can't take. A div keeps the class, the role and the styles bound to the class.
+TAB_TITLE_RE = re.compile(
+    r'<(h[1-6]|p|span)(\s[^>]*class="elementor-tab-title[^"]*"[^>]*role="button"[^>]*)>(.*?)</\1>', re.S)
+
+
 def fix_elementor_markup(html):
     html = ACCORDION_LINK_RE.sub(r'<span class="\1">\2</span>', html)
+    html = TAB_TITLE_RE.sub(r'<div\2>\3</div>', html)
     if ("elementor-accordion" in html or "elementor-toggle" in html) and "static-export-aria-fix" not in html:
         html = re.sub(r"(</body>)", ARIA_FIX_JS.replace("\\", "\\\\") + r"\1", html, count=1, flags=re.I)
     return html

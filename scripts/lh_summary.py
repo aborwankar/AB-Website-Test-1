@@ -51,6 +51,8 @@ for cid, c in cats.items():
             for f in ("wastedBytes", "wastedMs", "totalBytes", "cacheLifetimeMs"):
                 if isinstance(it.get(f), (int, float)) and it[f]:
                     parts.append(f"{f}={int(it[f])}")
+            if not any(parts):
+                parts = [json.dumps({k: v for k, v in it.items() if isinstance(v, (str, int, float))})[:200]]
             print("   - " + " | ".join(p for p in parts if p))
         if len(items) > 6:
             print(f"   ... and {len(items) - 6} more")
