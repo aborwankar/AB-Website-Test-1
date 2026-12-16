@@ -10,6 +10,8 @@ Checks, each in a fresh browser (no cookies):
   and that no console errors come from the site's own pages.
 Exits 1 if any check fails.
 """
+import base64
+import os
 import re
 import sys
 from urllib.parse import urljoin, urlparse
@@ -41,8 +43,45 @@ def button(page, text, timeout=10000):
     return None
 
 
-def new_page(browser, errors):
-    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+INJECT = os.environ.get("DISCLAIMER_INJECT", "")
+INJECT_HTML = open(INJECT, encoding="utf-8").read() if INJECT else ""
+INLINE_SCRIPT_RE = re.compile(r"<script\b[^>]*>.*?</script>", re.S | re.I)
+
+
+def _plugin_script(tag):
+    """True for an inline or data: script that belongs to the old Disclaimer Popup plugin."""
+    if "wpdp" in tag or "wp-disclaimer-popup" in tag:
+        return True
+    m = re.search(r'src="data:[^;"]+;base64,([^"]+)"', tag)
+    if m:
+        try:
+            js = base64.b64decode(m.group(1)).decode("utf-8", "replace")
+            return "wpdp" in js or "wp-disclaimer-popup" in js
+        except Exception:
+            return False
+    return False
+
+
+def _route(route):
+    """Preview mode: pages as they will be once the plugin is off and the new popup snippet is on."""
+    req = route.request
+    if urlparse(req.url).hostname != host or req.resource_type not in ("document", "script"):
+        return route.continue_()
+    resp = route.fetch()
+    body = resp.text()
+    if req.resource_type == "script":
+        if "wpdp" in body or "wp-disclaimer-popup" in body:
+            return route.fulfill(response=resp, body="/* old disclaimer plugin script removed for preview */")
+        return route.fulfill(response=resp, body=body)
+    body = INLINE_SCRIPT_RE.sub(lambda m: "" if _plugin_script(m.group(0)) else m.group(0), body)
+    body = body.replace("</body>", '<style>#wp-disclaimer-popup{display:none!important}</style>' + INJECT_HTML + "</body>", 1)
+    return route.fulfill(response=resp, body=body)
+
+
+def new_page(browser, errors, viewport=None):
+    ctx = browser.new_context(viewport=viewport or {"width": 1280, "height": 900})
+    if INJECT_HTML:
+        ctx.route("**/*", _route)
     page = ctx.new_page()
     def on_console(m):
         src = (m.location or {}).get("url", "") or page.url
@@ -75,6 +114,15 @@ with sync_playwright() as pw:
     page.goto(url, wait_until="load", timeout=60000)
     acc = button(page, accept_text)
     check(acc is not None, f"popup with '{accept_text}' shows on the first visit")
+    if os.environ.get("DISCLAIMER_SHOTS") and acc is not None:
+        page.wait_for_timeout(800)
+        page.screenshot(path="shot-popup-desktop.png")
+        mctx, mpage = new_page(browser, [], {"width": 390, "height": 844})
+        mpage.goto(url, wait_until="load", timeout=60000)
+        if button(mpage, accept_text) is not None:
+            mpage.wait_for_timeout(800)
+            mpage.screenshot(path="shot-popup-mobile.png")
+        mctx.close()
     # Which element is on top at the centre of each visible page link (outside the popup)?
     probe = acc.evaluate("""acc => {
       let root = acc, n = acc;

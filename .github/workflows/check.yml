@@ -24,6 +24,9 @@ on:
       element:
         description: "CSS selector: screenshot that element on the live site and the copy (desktop and mobile)"
         default: ""
+      disclaimer_preview:
+        description: "Repo path of a popup snippet: run the disclaimer test as if the old plugin were off and this snippet on (nothing changes on the site)"
+        default: ""
       grep:
         description: "Regex: print each match (with 300 characters either side) from this page's HTML on the copy"
         default: ""
@@ -79,6 +82,8 @@ jobs:
         if: always() && inputs.disclaimer == 'yes' && env.COPY_URL != ''
         env:
           PAGE_PATH: ${{ inputs.path }}
+          DISCLAIMER_INJECT: ${{ inputs.disclaimer_preview }}
+          DISCLAIMER_SHOTS: ${{ inputs.disclaimer_preview != '' && '1' || '' }}
         run: python3 -I scripts/check_disclaimer.py "${COPY_URL%/}$PAGE_PATH"
       - name: Element screenshots
         if: always() && inputs.element != '' && env.COPY_URL != ''
