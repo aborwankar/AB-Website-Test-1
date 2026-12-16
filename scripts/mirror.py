@@ -17,6 +17,7 @@ Standard library only. Usage:
 """
 
 import argparse
+import base64
 import concurrent.futures
 import os
 import posixpath
@@ -245,6 +246,26 @@ class Exporter:
             text = re.sub(r"(?<![:\w\\])//" + re.escape(h) + r"/", (tgt + "/").replace("\\", "\\\\"), text)
         return text
 
+    DATA_JS_RE = re.compile(r"data:(text/javascript|application/javascript);base64,([A-Za-z0-9+/]+={0,2})")
+
+    def rewrite_data_scripts(self, text, base):
+        """Decode base64 inline scripts (data:text/javascript;base64,...), apply the same
+        replaces and host rewrite as the page, collect their links, and encode them again."""
+        links = set()
+
+        def fix(m):
+            try:
+                js = base64.b64decode(m.group(2), validate=True).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                return m.group(0)
+            for old, new in self.replaces:
+                js = js.replace(old, new)
+            links.update(self.extract(js, base, "text"))
+            js = self.rewrite(js)
+            return f"data:{m.group(1)};base64," + base64.b64encode(js.encode("utf-8")).decode("ascii")
+
+        return self.DATA_JS_RE.sub(fix, text), sorted(links)
+
     # ---------- processing one URL ----------
 
     def process(self, url):
@@ -298,6 +319,10 @@ class Exporter:
             keep_absolute = kind == "xml" or url.endswith("/robots.txt")
             if not (keep_absolute and self.target == ""):
                 text = self.rewrite(text)
+            if kind == "html":
+                # LiteSpeed's deferred inline scripts are base64 data URIs; their URLs need the same treatment
+                text, more = self.rewrite_data_scripts(text, url)
+                links = list(links) + more
             if kind == "html":
                 # Lets scripts tell the static copy from WordPress (e.g. the form handler)
                 text = re.sub(r"(<head(?:\s[^>]*)?>)", r'\1<meta name="static-export" content="1">', text, count=1, flags=re.I)

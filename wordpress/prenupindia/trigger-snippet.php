@@ -6,7 +6,7 @@
  *
  * WPCode: Add Snippet > PHP Snippet, "Run Everywhere", Active. Same as the
  * ankurborwankar.com snippet, plus:
- *  - tells the workflow which site to export (client_payload.site = borwankarlaw)
+ *  - tells the workflow which site to export (client_payload.site = prenupindia)
  *  - clears the Elementor CSS cache, the WP-Optimize and LiteSpeed page caches and the Rank Math
  *    sitemap cache just before asking for an export, so the crawler never copies
  *    stale or missing CSS, or a sitemap that still lists noindexed pages.
