@@ -17,12 +17,21 @@ real_submit = os.environ.get("REAL_SUBMIT", "no").lower() == "yes"
 
 def test_form(page):
     """Fill the visible Ninja Forms form and submit it through the Web3Forms handler."""
-    snippet = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "wordpress", "dictummedia", "web3forms-snippet.html")
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "wordpress")
+    snippet = os.path.join(here, os.environ.get("SITE", ""), "web3forms-snippet.html")   # this site's own copy
+    if not os.path.exists(snippet):
+        snippet = os.path.join(here, "dictummedia", "web3forms-snippet.html")
+    # A disclaimer popup (Magnific, e.g. Disclaimer Popup plugin) covers the form: accept it first
+    acc = page.locator(".mfp-wrap").get_by_text("Accept", exact=True)
+    if acc.count() and acc.first.is_visible():
+        acc.first.click()
+        page.wait_for_timeout(800)
+        print("  form test: accepted the disclaimer popup first")
     if page.query_selector(".nf-form-cont") and not page.evaluate("() => !!window.dmStaticForms") and os.path.exists(snippet):
         import re as _re
         body = _re.search(r"<script>(.*?)</script>", open(snippet, encoding="utf-8").read(), _re.S).group(1)
         page.add_script_tag(content=body.replace("PASTE-WEB3FORMS-ACCESS-KEY", os.environ.get("W3F_KEY", "test-key")))
-        print("  form test: handler not on the page yet -> injected wordpress/dictummedia/web3forms-snippet.html")
+        print(f"  form test: handler not on the page yet -> injected {os.path.relpath(snippet, os.path.join(here, '..'))}")
     conts = [c for c in page.query_selector_all(".nf-form-cont") if c.is_visible()]
     print(f"  form test: {len(page.query_selector_all('.nf-form-cont'))} Ninja Forms forms, {len(conts)} visible;",
           "handler ready =", page.evaluate("() => !!window.dmStaticForms"),
