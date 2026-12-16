@@ -173,7 +173,9 @@ class Exporter:
     def fetch(self, url, timeout=TIMEOUT, retries=RETRIES):
         last = None
         for attempt in range(retries + 1):
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            # Non-ASCII characters (e.g. an en dash in an upload's file name) must be percent-encoded
+            req = urllib.request.Request(urllib.parse.quote(url, safe=":/?&=%#@+,;~!$'()*[]"),
+                                         headers={"User-Agent": USER_AGENT})
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     return r.status, r.headers.get("Content-Type", ""), r.read(), r.geturl()
