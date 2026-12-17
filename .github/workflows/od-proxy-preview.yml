@@ -5,6 +5,9 @@ name: Preview the Optimization Detective proxy (never production)
 # the branch name is fixed and the job fails if it is ever "main".
 on:
   workflow_dispatch:
+  push:
+    branches: [od-proxy]
+    paths: [".github/workflows/od-proxy-preview.yml", "sites/prenupindia/functions/**", "sites/prenupindia/_routes.json"]
 
 permissions:
   contents: read
