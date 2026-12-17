@@ -189,4 +189,8 @@ jobs:
           git checkout --orphan screens-tmp
           git rm -rq --cached . ; rm -rf ./*
           cp /tmp/shots/*.png . 2>/dev/null || true
-          git add *.png && git commit -qm "screenshots ${{ github.run_id }}" && git push -f origin HEAD:screens
+          git add *.png && git commit -qm "screenshots ${{ github.run_id }}" || exit 0
+          # Two checks finishing together can race for the branch: retry once, then just warn
+          # (the screenshots are in this run's artifact either way).
+          git push -f origin HEAD:screens || { sleep 5; git push -f origin HEAD:screens; } \
+            || echo "::warning::Screenshots not pushed to the screens branch (another run pushed at the same moment); see this run's artifact"
