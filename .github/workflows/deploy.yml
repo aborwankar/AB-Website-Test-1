@@ -21,10 +21,11 @@ on:
   repository_dispatch:
     types: [wordpress_publish]
 
-# If several publishes arrive close together, only the newest export of that site runs
+# One export of a site at a time. A running export is never cancelled: a new request waits
+# for it, and if several arrive meanwhile only the newest of them runs next.
 concurrency:
   group: static-export-${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   export-and-deploy:
@@ -148,3 +149,14 @@ jobs:
           done
           echo "::error::$url did not answer with the stub"; exit 1
 
+  # Right after every rebuild: compare WordPress with the static copy on the home page, test the
+  # forms (mocked) and, on sites that have one, the disclaimer popup.
+  check-after-deploy:
+    needs: export-and-deploy
+    permissions:
+      contents: write
+    uses: ./.github/workflows/check.yml
+    with:
+      site: ${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
+      path: /
+      disclaimer: ${{ contains(fromJSON('["prenupindia","borwankarlaw"]'), inputs.site || github.event.client_payload.site || 'ankurborwankar') && 'yes' || 'no' }}

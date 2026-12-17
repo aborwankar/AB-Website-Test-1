@@ -1,0 +1,43 @@
+name: Quick fetch (headers and text, no browser)
+
+# For look-ups that need no browser: response headers, redirects, and lines of a page,
+# stylesheet or file. Runs in about 15 seconds.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Full https address to fetch"
+        required: true
+      origin:
+        description: "Optional Origin header, e.g. https://wp.prenupindia.com (to check CORS)"
+        default: ""
+      grep:
+        description: "Optional regex: print matches (with 200 characters either side) instead of the first 3,000 characters"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch
+        env:
+          URL: ${{ inputs.url }}
+          ORIGIN: ${{ inputs.origin }}
+          RX: ${{ inputs.grep }}
+        run: |
+          case "$URL" in https://*) ;; *) echo "Only https addresses"; exit 1;; esac
+          hdr=(); [ -n "$ORIGIN" ] && hdr=(-H "Origin: $ORIGIN")
+          echo "== Redirects and headers"
+          curl -sS -L -m 30 -A "Mozilla/5.0 (site-check)" "${hdr[@]}" -D headers.txt -o body.bin \
+            -w 'final: %{url_effective}  status: %{http_code}  bytes: %{size_download}  time: %{time_total}s\n' "$URL"
+          tr -d '\r' < headers.txt
+          echo "== Body"
+          if [ -n "$RX" ]; then
+            tr '\n' ' ' < body.bin | grep -aoE ".{0,200}($RX).{0,200}" | head -40 || echo "no match"
+          else
+            head -c 3000 body.bin; echo
+          fi

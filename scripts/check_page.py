@@ -21,8 +21,9 @@ def test_form(page):
     snippet = os.path.join(here, os.environ.get("SITE", ""), "web3forms-snippet.html")   # this site's own copy
     if not os.path.exists(snippet):
         snippet = os.path.join(here, "dictummedia", "web3forms-snippet.html")
-    # A disclaimer popup (Magnific, e.g. Disclaimer Popup plugin) covers the form: accept it first
-    acc = page.locator(".mfp-wrap").get_by_text("Accept", exact=True)
+    # A disclaimer popup covers the form: accept it first (the old Magnific plugin popup,
+    # or the light <dialog> popup that replaced it on prenupindia.com)
+    acc = page.locator(".mfp-wrap, dialog[open]").get_by_text("Accept", exact=True)
     if acc.count() and acc.first.is_visible():
         acc.first.click()
         page.wait_for_timeout(800)

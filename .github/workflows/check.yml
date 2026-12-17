@@ -36,6 +36,53 @@ on:
       lighthouse:
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
         default: "no"
+  # Also run by deploy.yml right after each rebuild (same inputs)
+  workflow_call:
+    inputs:
+      path:
+        type: string
+        description: "Page path to compare, e.g. / or /about/"
+        default: "/"
+      site:
+        type: string
+        description: "Which site: ankurborwankar, dictummedia, borwankarlaw, or any site with sites/<site>/site.env"
+        default: "ankurborwankar"
+      live:
+        type: string
+        description: "Override: live site to inspect (blank = site default)"
+        default: ""
+      copy:
+        type: string
+        description: "Override: static copy (blank = https://<project>.pages.dev)"
+        default: ""
+      real_submit:
+        type: string
+        description: "yes = really send one test form submission from the copy (default: mocked)"
+        default: "no"
+      disclaimer:
+        type: string
+        description: "yes = also test the disclaimer popup on the copy at this path (shows, blocks, Accept persists, Decline leaves)"
+        default: "no"
+      element:
+        type: string
+        description: "CSS selector: screenshot that element on the live site and the copy (desktop and mobile)"
+        default: ""
+      disclaimer_preview:
+        type: string
+        description: "Repo path of a popup snippet: run the disclaimer test as if the old plugin were off and this snippet on (nothing changes on the site)"
+        default: ""
+      grep:
+        type: string
+        description: "Regex: print each match (with 300 characters either side) from this page's HTML on the copy"
+        default: ""
+      recolour:
+        type: string
+        description: "Colour preview on the copy: '#from1,#from2=#to|selector1|selector2' (before/after screenshots, nothing changes on the site)"
+        default: ""
+      lighthouse:
+        type: string
+        description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
+        default: "no"
 
 permissions:
   contents: write
@@ -49,10 +96,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Reuse the headless browser from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.49.1-${{ runner.os }}
       - name: Install a headless browser
         run: |
-          pip install playwright==1.49.1
-          python -m playwright install --with-deps chromium
+          pip install -q playwright==1.49.1
+          python -m playwright install chromium   # no-op when the cache above restored it
+          # The runner image already has Chromium's system libraries; install them only if a launch fails
+          python -c "from playwright.sync_api import sync_playwright as p; b=p().start().chromium.launch(); b.close()" \
+            || python -m playwright install-deps chromium
       - name: Compare
         env:
           SITE: ${{ inputs.site || 'ankurborwankar' }}
