@@ -547,9 +547,24 @@ class Exporter:
                 log(f"Plugin files: {slug} not available on WordPress.org (premium or custom) - skipped [{'; '.join(tried)[:300]}]")
 
     def write_404(self):
-        status, _, body, _ = self.fetch(self.source + "/__static-export-404-check__/")
+        url = self.source + "/__static-export-404-check__/"
+        status, _, body, _ = self.fetch(url)
         if status == 404 and body:
-            text = self.rewrite(body.decode("utf-8", errors="replace"))
+            raw = body.decode("utf-8", errors="replace")
+            # The 404 page can use files no other page does (e.g. its own combined CSS):
+            # fetch them, and what they link to, two levels deep.
+            todo = self.extract(raw, url, "html")
+            for _ in range(2):
+                nxt = []
+                for link in todo:
+                    if link not in self.seen:
+                        self.seen.add(link)
+                        _, links, err = self.process(link)
+                        if err:
+                            self.failed.append((link, err))
+                        nxt += links
+                todo = nxt
+            text = self.rewrite(raw)
             with open(os.path.join(self.out, "404.html"), "w", encoding="utf-8") as f:
                 f.write(text)
 
