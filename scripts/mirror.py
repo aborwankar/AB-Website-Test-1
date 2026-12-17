@@ -20,6 +20,7 @@ import argparse
 import base64
 import concurrent.futures
 import os
+import shutil
 import posixpath
 import re
 import sys
@@ -585,6 +586,16 @@ class Exporter:
         if lines:
             with open(os.path.join(self.out, "_redirects"), "w", encoding="utf-8") as f:
                 f.write("\n".join(lines[:2000]) + "\n")
+        # Hand-kept files served as they are (sites/<site>/static/), e.g. prenupindia's disclaimer popup
+        static_dir = os.path.join(self.site_dir, "static")
+        if os.path.isdir(static_dir):
+            for root, _, files in os.walk(static_dir):
+                for name in files:
+                    src = os.path.join(root, name)
+                    dest = os.path.join(self.out, os.path.relpath(src, static_dir))
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    shutil.copyfile(src, dest)
+                    log(f"Static file: {os.path.relpath(dest, self.out)}")
         robots = os.path.join(self.site_dir, "robots.txt")
         if os.path.exists(robots):  # hand-kept robots.txt (content signals) replaces WordPress's
             with open(robots, encoding="utf-8") as src, \
