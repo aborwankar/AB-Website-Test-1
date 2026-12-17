@@ -135,7 +135,7 @@ FA5_PATHS = {
 FA_I_RE = re.compile(r'<i class="fas fa-(chevron-right)" aria-hidden="true"></i>')
 HFE_ARROW = "<span class='hfe-menu-toggle sub-arrow hfe-menu-child-0'><i class='fa'></i></span>"
 ICON_CSS = ('<style id="pi-inline-icons">.pi-svg{display:inline-block;width:.625em;height:1em;'
-            'fill:currentColor;vertical-align:-.125em}'
+            'fill:currentColor;vertical-align:-.125em}i.pi-fa{font-style:normal}'
             '.sub-arrow i.pi-arr{font-style:normal}.sub-arrow i.pi-arr:before{content:none!important}'
             '.sub-arrow i.pi-arr .pi-svg{transition:transform .2s}'
             '.sub-menu-active .sub-arrow i.pi-arr .pi-svg,.menu-active .sub-arrow i.pi-arr .pi-svg{transform:rotate(180deg)}'
@@ -153,7 +153,8 @@ def inline_font_icons(html):
     chevron, the Header Footer Elementor menu's dropdown arrows) for inline SVG, so browsers
     never download the icon font."""
     n = 0
-    html, k = FA_I_RE.subn(lambda m: fa_svg(m.group(1)), html); n += k
+    # Keep the <i> (without Font Awesome's classes): the plugins style it (colour, size, hover motion)
+    html, k = FA_I_RE.subn(lambda m: '<i class="pi-fa" aria-hidden="true">' + fa_svg(m.group(1)) + '</i>', html); n += k
     if HFE_ARROW in html and "hfe-submenu-icon-arrow" in html:
         k = html.count(HFE_ARROW); n += k
         html = html.replace(HFE_ARROW, HFE_ARROW.replace("<i class='fa'></i>", "<i class='pi-arr'>" + fa_svg("angle-down") + "</i>"))
