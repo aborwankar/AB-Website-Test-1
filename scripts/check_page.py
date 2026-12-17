@@ -23,11 +23,15 @@ def test_form(page):
         snippet = os.path.join(here, "dictummedia", "web3forms-snippet.html")
     # A disclaimer popup covers the form: accept it first (the old Magnific plugin popup,
     # or the light <dialog> popup that replaced it on prenupindia.com)
+    # The light popup loads its file after the page, so give it a few seconds to appear.
     acc = page.locator(".mfp-wrap, dialog[open]").get_by_text("Accept", exact=True)
-    if acc.count() and acc.first.is_visible():
-        acc.first.click()
-        page.wait_for_timeout(800)
-        print("  form test: accepted the disclaimer popup first")
+    for _ in range(20):
+        if acc.count() and acc.first.is_visible():
+            acc.first.click()
+            page.wait_for_timeout(800)
+            print("  form test: accepted the disclaimer popup first")
+            break
+        page.wait_for_timeout(250)
     if page.query_selector(".nf-form-cont") and not page.evaluate("() => !!window.dmStaticForms") and os.path.exists(snippet):
         import re as _re
         body = _re.search(r"<script>(.*?)</script>", open(snippet, encoding="utf-8").read(), _re.S).group(1)
