@@ -108,8 +108,26 @@ def lazy_low_priority_images(html):
     return IMG_TAG_RE.sub(fix, html)
 
 
+LINK_TAG_RE = re.compile(r"<link\b[^>]*>", re.I)
+
+
+def drop_stale_od_preloads(html):
+    """Optimization Detective adds image preloads from measurements of real visits. A static
+    copy can't send it new measurements, so its preloads go stale when an image changes (e.g.
+    a new phone background still preloads the old picture). Where the page also has a
+    hand-written image preload (a WPCode snippet), that one wins: drop Optimization Detective's."""
+    links = LINK_TAG_RE.findall(html)
+    def is_img_preload(t):
+        return re.search(r'rel=["\']?preload', t, re.I) and re.search(r'as=["\']?image', t, re.I)
+    if not any(is_img_preload(t) and "data-od-added-tag" not in t for t in links):
+        return html
+    return LINK_TAG_RE.sub(lambda m: "" if "data-od-added-tag" in m.group(0) and is_img_preload(m.group(0))
+                           else m.group(0), html)
+
+
 def fix_elementor_markup(html):
     html = lazy_low_priority_images(html)
+    html = drop_stale_od_preloads(html)
     html = ACCORDION_LINK_RE.sub(r'<span class="\1">\2</span>', html)
     html = TAB_TITLE_RE.sub(r'<div\2>\3</div>', html)
     if ("elementor-accordion" in html or "elementor-toggle" in html) and "static-export-aria-fix" not in html:
