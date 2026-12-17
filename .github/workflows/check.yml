@@ -33,6 +33,9 @@ on:
       recolour:
         description: "Colour preview on the copy: '#from1,#from2=#to|selector1|selector2' (before/after screenshots, nothing changes on the site)"
         default: ""
+      light_form:
+        description: "yes = preview the Subscribe form without Ninja Forms' scripts (nothing changes on the site)"
+        default: "no"
       lighthouse:
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
         default: "no"
@@ -79,6 +82,10 @@ on:
         type: string
         description: "Colour preview on the copy: '#from1,#from2=#to|selector1|selector2' (before/after screenshots, nothing changes on the site)"
         default: ""
+      light_form:
+        type: string
+        description: "yes = preview the Subscribe form without Ninja Forms' scripts (nothing changes on the site)"
+        default: "no"
       lighthouse:
         type: string
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
@@ -174,6 +181,11 @@ jobs:
               --chrome-flags="--headless=new --no-sandbox" || echo "Lighthouse $ff failed"
             [ -f "lh-$ff.json" ] && python3 -I scripts/lh_summary.py "lh-$ff.json" "$ff"
           done
+      - name: Light Subscribe form preview
+        if: always() && inputs.light_form == 'yes' && env.COPY_URL != ''
+        env:
+          PAGE_PATH: ${{ inputs.path }}
+        run: python3 -I scripts/preview_light_form.py "${COPY_URL%/}$PAGE_PATH"
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4

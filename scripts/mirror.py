@@ -19,6 +19,7 @@ Standard library only. Usage:
 import argparse
 import base64
 import concurrent.futures
+import json
 import os
 import shutil
 import posixpath
@@ -465,6 +466,7 @@ class Exporter:
 
         self.add_plugin_chunks()
         self.prune_broken_srcset()
+        self.freeze_ninja_forms()
         self.write_404()
         self.write_extras()
         self.report()
@@ -507,6 +509,53 @@ class Exporter:
                 dropped += count
         if dropped:
             log(f"Removed {dropped} broken srcset entries from {fixed_files} pages")
+
+    NF_CONT_RE = re.compile(r'(<div id="nf-form-([\w-]+)-cont"[^>]*>)<div class="nf-loading-spinner"></div></div>')
+    NF_ANY_CONT_RE = re.compile(r'id="nf-form-([\w-]+)-cont"')
+    NF_SIGNS = re.compile(rb"Backbone\.VERSION|Marionette|nfRadio|Backbone\.Radio")
+    OTHER_PLUGIN_SIGNS = re.compile(rb"eael|elementorFrontend|EAEL|uc_|unlimited", re.I)
+    SCRIPT_SRC_RE = re.compile(r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*</script>', re.I)
+
+    def freeze_ninja_forms(self):
+        """Serve Ninja Forms forms as plain HTML (sites/<site>/frozen-forms.json, the forms as
+        Ninja Forms draws them) and drop the scripts only Ninja Forms needs (Backbone, Marionette,
+        Ninja Forms' own), so visitors don't download and run them. The Web3Forms snippet sends
+        the form. Only on pages where every Ninja Forms form has a frozen copy; other pages keep
+        Ninja Forms. Regenerate the JSON with check.yml light_form=yes after changing a form."""
+        path = os.path.join(self.site_dir, "frozen-forms.json")
+        if not os.path.exists(path):
+            return
+        with open(path, encoding="utf-8") as f:
+            frozen = {k[len("nf-form-"):-len("-cont")]: v for k, v in json.load(f).items()}
+        nf_only = set()
+        for dest in self.saved:
+            if dest.endswith(".js"):
+                try:
+                    with open(dest, "rb") as f:
+                        body = f.read()
+                except OSError:
+                    continue
+                if self.NF_SIGNS.search(body) and not self.OTHER_PLUGIN_SIGNS.search(body):
+                    nf_only.add(os.path.basename(dest))
+        pages = 0
+        for dest in list(self.saved):
+            if not dest.endswith(".html"):
+                continue
+            try:
+                with open(dest, encoding="utf-8") as f:
+                    html = f.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            ids = set(self.NF_ANY_CONT_RE.findall(html))
+            if not ids or not ids <= frozen.keys():
+                continue
+            html = self.NF_CONT_RE.sub(lambda m: m.group(1) + frozen[m.group(2)] + "</div>", html)
+            html = self.SCRIPT_SRC_RE.sub(
+                lambda m: "" if posixpath.basename(urllib.parse.urlsplit(m.group(1)).path) in nf_only else m.group(0), html)
+            with open(dest, "w", encoding="utf-8") as f:
+                f.write(html)
+            pages += 1
+        log(f"Ninja Forms: plain HTML on {pages} pages; scripts dropped there: {', '.join(sorted(nf_only)) or 'none found'}")
 
     def add_plugin_chunks(self):
         """
