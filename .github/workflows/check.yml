@@ -39,6 +39,9 @@ on:
       lighthouse:
         description: "yes = also run Lighthouse (the PageSpeed Insights engine), mobile and desktop, on the copy at this path"
         default: "no"
+      icons_preview:
+        description: "yes = preview menu and read-more arrows as inline SVG instead of the icon font (nothing changes on the site)"
+        default: "no"
   # Also run by deploy.yml right after each rebuild (same inputs)
   workflow_call:
     inputs:
@@ -186,6 +189,11 @@ jobs:
         env:
           PAGE_PATH: ${{ inputs.path }}
         run: python3 -I scripts/preview_light_form.py "${COPY_URL%/}$PAGE_PATH"
+      - name: Preview inline SVG icons
+        if: always() && inputs.icons_preview == 'yes' && env.COPY_URL != ''
+        env:
+          PAGE_PATH: ${{ inputs.path }}
+        run: python3 -I scripts/preview_icons.py "${COPY_URL%/}$PAGE_PATH"
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4

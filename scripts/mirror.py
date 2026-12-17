@@ -126,9 +126,46 @@ def drop_stale_od_preloads(html):
                            else m.group(0), html)
 
 
+# Font Awesome icons that plugins still print as <i> tags (Elementor's own widgets already use
+# inline SVG). Drawing them as SVG means no page needs the 79 KB fa-solid-900.woff2 font.
+FA5_PATHS = {
+    "chevron-right": ("0 0 320 512", "M285.476 272.971L91.132 467.314c-9.373 9.373-24.569 9.373-33.941 0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941 0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"),
+    "angle-down": ("0 0 320 512", "M143 352.3L7 216.3c-9.4-9.4-9.4-24.6 0-33.9l22.6-22.6c9.4-9.4 24.6-9.4 33.9 0l96.4 96.4 96.4-96.4c9.4-9.4 24.6-9.4 33.9 0l22.6 22.6c9.4 9.4 9.4 24.6 0 33.9l-136 136c-9.2 9.4-24.4 9.4-33.8 0z"),
+}
+FA_I_RE = re.compile(r'<i class="fas fa-(chevron-right)" aria-hidden="true"></i>')
+HFE_ARROW = "<span class='hfe-menu-toggle sub-arrow hfe-menu-child-0'><i class='fa'></i></span>"
+ICON_CSS = ('<style id="pi-inline-icons">.pi-svg{display:inline-block;width:.625em;height:1em;'
+            'fill:currentColor;vertical-align:-.125em}'
+            '.sub-arrow i.pi-arr{font-style:normal}.sub-arrow i.pi-arr:before{content:none!important}'
+            '.sub-arrow i.pi-arr .pi-svg{transition:transform .2s}'
+            '.sub-menu-active .sub-arrow i.pi-arr .pi-svg,.menu-active .sub-arrow i.pi-arr .pi-svg{transform:rotate(180deg)}'
+            '.hfe-nav-menu__layout-horizontal .menu-item-has-children ul a .sub-arrow i.pi-arr .pi-svg{transform:rotate(-90deg)}'
+            '</style>')
+
+
+def fa_svg(name):
+    box, d = FA5_PATHS[name]
+    return f'<svg class="pi-svg" aria-hidden="true" viewBox="{box}" xmlns="http://www.w3.org/2000/svg"><path d="{d}"/></svg>'
+
+
+def inline_font_icons(html):
+    """Swap the Font Awesome font icons left on the site (Essential Addons' post-grid read-more
+    chevron, the Header Footer Elementor menu's dropdown arrows) for inline SVG, so browsers
+    never download the icon font."""
+    n = 0
+    html, k = FA_I_RE.subn(lambda m: fa_svg(m.group(1)), html); n += k
+    if HFE_ARROW in html and "hfe-submenu-icon-arrow" in html:
+        k = html.count(HFE_ARROW); n += k
+        html = html.replace(HFE_ARROW, HFE_ARROW.replace("<i class='fa'></i>", "<i class='pi-arr'>" + fa_svg("angle-down") + "</i>"))
+    if n and "pi-inline-icons" not in html:
+        html = re.sub(r"(</head>)", ICON_CSS.replace("\\", "\\\\") + r"\1", html, count=1, flags=re.I)
+    return html
+
+
 def fix_elementor_markup(html):
     html = lazy_low_priority_images(html)
     html = drop_stale_od_preloads(html)
+    html = inline_font_icons(html)
     html = ACCORDION_LINK_RE.sub(r'<span class="\1">\2</span>', html)
     html = TAB_TITLE_RE.sub(r'<div\2>\3</div>', html)
     if ("elementor-accordion" in html or "elementor-toggle" in html) and "static-export-aria-fix" not in html:
