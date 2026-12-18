@@ -29,3 +29,10 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
   - LiteSpeed settings (read-only check): CSS combine, CSS async, UCSS and JS defer are on. `jquery.min.js` and `jquery.js` are in the JS defer exclusions, so jQuery core is not deferred.
   - LiteSpeed critical/unused CSS generation (QUIC.cloud) is out of free monthly quota, so CSS stays blocking.
   - Options: remove jQuery from the defer exclusions and test; apply the CSS async and jQuery defer step in the static build (`mirror.py`) instead of LiteSpeed; or wait for the quota reset or upgrade.
+
+## Changes made 18 Dec 2026
+- LiteSpeed `optm-js_defer_exc`: removed `jquery.js`, `jquery.min.js` (jQuery core now deferred). Old list: `jquery.js, jquery.min.js, gtm.js, analytics.js`. Undo: put them back under LiteSpeed JS Deferred Excludes.
+- Deactivated ElementsKit Lite and Unlimited Elements on wp. (0 of 39 public pages used them; before/after renders of 10 pages matched). Combined CSS 103.1 KiB -> ~90.5 KiB over the wire. Undo: reactivate in WordPress, then deploy.
+- Deployed via `deploy.yml` site=prenupindia (runs 50225457606, 50235871547).
+- Not merged: branch `claude/prenupindia-async-css` (async CSS without critical CSS flashes unstyled content).
+- Open: turn on LiteSpeed CCSS/UCSS after the QUIC.cloud quota resets (reminder 12 Jan 2027). Other ideas: trim Essential Addons to Ninja Forms + Post Grid, drop unused Roboto/Roboto Slab, turn off Cloudflare Web Analytics and Email Obfuscation if unused.
