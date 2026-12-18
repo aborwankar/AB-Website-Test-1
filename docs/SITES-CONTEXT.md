@@ -1,7 +1,7 @@
 # Sites context: WordPress → Cloudflare Pages (static) setup
 
 Context file for people and AI assistants working on Ankur Borwankar's sites.
-Last updated 12 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
+Last updated 18 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
 `sites/ankurborwankar/MIGRATION-RECORD.md`.
 
 ## The sites
@@ -10,8 +10,8 @@ Last updated 12 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
 |---|---|---|---|
 | ankurborwankar.com | Cloudflare Pages project `ankurborwankar` | WordPress at wp.ankurborwankar.com | static since 11 Dec 2026 |
 | dictummedia.com | Cloudflare Pages project `dictummedia` | WordPress at wp.dictummedia.com | static since 12 Dec 2026 |
-| borwankarlaw.com | WordPress on the cPanel server (preview: Pages project `borwankarlaw`, noindex) | WordPress at borwankarlaw.com (wp. at go-live) | migrating: staging since 15 Dec 2026, files in `sites/borwankarlaw/` |
-| prenupindia.com | Cloudflare Pages project `prenupindia` (per `sites/prenupindia/site.env`, `LIVE=true`; live HTML served by Cloudflare) | WordPress at wp.prenupindia.com | static; confirm go-live date |
+| borwankarlaw.com | Cloudflare Pages project `borwankarlaw` | WordPress at wp.borwankarlaw.com | static since 15 Dec 2026, files in `sites/borwankarlaw/` |
+| prenupindia.com | Cloudflare Pages project `prenupindia` (per `sites/prenupindia/site.env`, `LIVE=true`; live HTML served by Cloudflare) | WordPress at wp.prenupindia.com | static (go-live date not recorded) |
 | bobokart.com, dictumnews.com | WordPress on the cPanel server | same | not migrated |
 
 All WordPress installs live on one shared cPanel account (Apache, server 103.14.121.95,
