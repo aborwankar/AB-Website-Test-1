@@ -42,6 +42,10 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
   screenshots to the `screens` branch, form test), `lighthouse.yml`, `image-audit.yml`,
   `dns-report.yml` / `dns-compare.yml` / `dns-zonefile.yml` (read-only DNS tools, output to the
   `reports` branch).
+- Redirects: the only live 301s are the site's `redirects.txt` (`sites/<site>/`, or `scripts/` for
+  ankurborwankar), which `mirror.py` writes to Pages' `_redirects` (2,000 static / 100 dynamic limit).
+  Rank Math redirects on wp. are not in the public path. Add each source with and without the
+  trailing slash. After a deploy run `check-redirects.yml` (`site` input) to confirm every rule.
 - `wordpress/` – WPCode snippets (each starts with its WPCode title).
 - `migrate.yml` + `scripts/migrate/` – scripted migration steps (scaffold, Cloudflare zone, go-live);
   follow `docs/MIGRATION-CHECKLIST.md`. Newer sites keep their deploy settings in `sites/<site>/site.env`.
