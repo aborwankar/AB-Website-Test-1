@@ -29,8 +29,8 @@
 /blog/what-is-a-postnup-complete-legal-guide-to-postnuptial-agreements-in-india /blog/what-is-postnup-legal-guide-postnuptial-agreements-india/ 301
 /blog/what-is-a-postnup-complete-legal-guide-to-postnuptial-agreements-in-india/ /blog/what-is-postnup-legal-guide-postnuptial-agreements-india/ 301
 # #59
-/postnup /postnup-package 301
-/postnup/ /postnup-package 301
+/postnup /postnup-package/ 301
+/postnup/ /postnup-package/ 301
 # #58
 /postnup-package-sign-up /postnup-signup/ 301
 /postnup-package-sign-up/ /postnup-signup/ 301
@@ -99,10 +99,10 @@
 /teejh-package /teej-package/ 301
 /teejh-package/ /teej-package/ 301
 # #11
-/faqs-frequently-asked-questions /faq 301
-/faqs-frequently-asked-questions/ /faq 301
-/faq-frequently-asked-questions /faq 301
-/faq-frequently-asked-questions/ /faq 301
+/faqs-frequently-asked-questions /faq/ 301
+/faqs-frequently-asked-questions/ /faq/ 301
+/faq-frequently-asked-questions /faq/ 301
+/faq-frequently-asked-questions/ /faq/ 301
 # #10
 /disclaimer-decline https://www.google.com 307
 /disclaimer-decline/ https://www.google.com 307
@@ -125,11 +125,11 @@
 /frequently-asked-questions-faqs /faq/ 301
 /frequently-asked-questions-faqs/ /faq/ 301
 # #2
-/contact-us /contact 301
-/contact-us/ /contact 301
+/contact-us /contact/ 301
+/contact-us/ /contact/ 301
 # #1
-/about-us /about 301
-/about-us/ /about 301
+/about-us /about/ 301
+/about-us/ /about/ 301
 # Broken internal links found in the export (16 Dec 2026), per Ankur
 /blog/why-should-you-notarize-prenup-can-you-register-prenup-india /blog/why-should-you-notarize-prenup-india-can-you-register-prenuptial-agreement/ 301
 /blog/why-should-you-notarize-prenup-can-you-register-prenup-india/ /blog/why-should-you-notarize-prenup-india-can-you-register-prenuptial-agreement/ 301
