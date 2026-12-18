@@ -1,0 +1,27 @@
+# SITE_CONFIG: borwankarlaw.com
+
+Context for people and AI assistants working on this site. Verify before relying on it.
+Last updated 18 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
+
+## Setup
+| Item | Value |
+|---|---|
+| Public site | https://borwankarlaw.com (Cloudflare Pages project `borwankarlaw`, static since 15 Dec 2026) |
+| Edited in | WordPress + Elementor at wp.borwankarlaw.com (Easy MCP connector "Borwankar Law WordPress") |
+| Build | `deploy.yml` site=borwankarlaw (settings are a `case` in the workflow, no `site.env`) |
+| Publish | WPCode deploy-trigger snippet (`wordpress/borwankarlaw/trigger-snippet.php`), live ~5 min later |
+| Per-site files | `sites/borwankarlaw/` (redirects, robots, extra-urls, zone-names) |
+
+## Rules
+- `/book` is a real consultation booking page: test it after every change.
+- Ignore the "DM Site Footer 20231216" Elementor template.
+- Ask before deleting anything. Keep the design unchanged.
+- Snippets carry their WPCode title at the top; the owner pastes them (connector can't update wpcode snippets).
+- Never handle passwords, tokens or keys. PRs: owner merges. Deploy only main to production.
+
+## Status (18 Dec 2026)
+- `/`, `/book/`, `/sitemap_index.xml` 200; unknown path 404.
+- Home HTML already has: hero image preload (mobile + desktop), inline SVG icons, disclaimer popup, `static-export` meta.
+- Home has no forms. Stylesheets are LiteSpeed combined files, not merged or async.
+- 404 double header fixed (ElementsKit Lite Header Footer module off). See project memory.
+- Known gap: no Search Console service account yet (`GSC_SERVICE_ACCOUNT_JSON`).
