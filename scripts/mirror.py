@@ -864,7 +864,7 @@ class Exporter:
                 out.append("; ".join(parts))
             elif rel == "preload" and attr(tag, "as") == "font" and href.endswith(".woff2"):
                 out.append(f'<{href}>; rel=preload; as=font; type="font/woff2"; crossorigin')
-            elif rel == "stylesheet" and href.startswith(("/assets-css/", "/wp-content/litespeed/css/")):
+            elif rel == "stylesheet" and href.startswith(("/assets-css/", "/wp-content/litespeed/css/", "/wp-content/cache/wpo-minify/")):
                 out.append(f"<{href}>; rel=preload; as=style")
         return out[:20]
 
