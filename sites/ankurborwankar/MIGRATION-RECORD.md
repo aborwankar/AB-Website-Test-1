@@ -50,3 +50,9 @@ start of the dictummedia.com move. Details not recorded at the time are marked *
 - Fix: `mirror.py --merge-css` (32 links → 4). Script defer was NOT touched (CLS lesson above).
 - Not done: fonts (Open Sans, Nunito, Barlow Condensed, Montserrat, Roboto, Roboto Slab) – owner said leave.
 - Check after deploy: run `lighthouse.yml` for https://ankurborwankar.com/ (mobile), and `check.yml`.
+- Experiments NOT promoted (branch `perf/preview-experiments`): `--perf` (inline-style merge, font preloads,
+  deferred jQuery chain) and a css-only variant, tested on a Pages preview (`deploy.yml` inputs `branch`, `perf`).
+  Mobile Lighthouse 67 / 66 vs 73 live; lab runs vary a lot (45-93), so no clear win.
+- Desktop hero: section b6963bb uses `3.avif`; the section 817a1f9 (PNG background) is hidden on desktop.
+  The old preload snippet fetched `3.jpg` (239 KB) as well as `3.avif`. Fixed snippet: `wordpress/ankurborwankar/hero-preload-snippet.php`
+  (owner pastes it into WPCode, id 37335).
