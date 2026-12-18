@@ -35,7 +35,7 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
 - Deactivated ElementsKit Lite and Unlimited Elements on wp. (0 of 39 public pages used them; before/after renders of 10 pages matched). Combined CSS 103.1 KiB -> ~90.5 KiB over the wire. Undo: reactivate in WordPress, then deploy.
 - Deployed via `deploy.yml` site=prenupindia (runs 50225457606, 50235871547).
 - Not merged: branch `claude/prenupindia-async-css` (async CSS without critical CSS flashes unstyled content).
-- Open: turn on LiteSpeed CCSS/UCSS after the QUIC.cloud quota resets (reminder 12 Jan 2027). Other ideas: trim Essential Addons to Ninja Forms + Post Grid, drop unused Roboto/Roboto Slab, turn off Cloudflare Web Analytics and Email Obfuscation if unused.
+- Open: turn on LiteSpeed CCSS/UCSS after the QUIC.cloud quota resets (reminder 17 Jan 2027). Other ideas: trim Essential Addons to Ninja Forms + Post Grid, drop unused Roboto/Roboto Slab, turn off Cloudflare Web Analytics and Email Obfuscation if unused.
 
 ## 18 Dec 2026 (later)
 - Essential Addons: turned off 43 unused elements on wp. (kept Post Grid, Ninja Form, Post Duplicator). Old list: `sites/prenupindia/eael-settings-before-2026-12-18.json`. Result: pages identical; combined CSS size unchanged (EA CSS was already limited to what pages use), so little or no gain. Undo: `wp option update eael_save_settings '<json from file>' --format=json`, then clear LiteSpeed + Elementor caches.
