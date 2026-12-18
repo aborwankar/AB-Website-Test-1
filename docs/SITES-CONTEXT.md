@@ -35,7 +35,9 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
 
 ## Repo map
 
-- `scripts/mirror.py` – exporter. Options: `--site-dir`, `--replace OLD=NEW`, `--min-files`
+- `scripts/mirror.py` – exporter. Options: `--site-dir`, `--replace OLD=NEW`, `--min-files`,
+  `--merge-css` (merges each run of neighbouring `<link rel=stylesheet>` tags in `<head>` into one hashed
+  file in `/assets-css/`, same order so the design is unchanged; on for ankurborwankar only, set in `deploy.yml`)
   (refuses to deploy a crawl smaller than 100 files, e.g. a firewall challenge page).
 - `scripts/` – ankurborwankar's redirects.txt / robots.txt / extra-urls.txt; `sites/dictummedia/` – dictummedia's.
 - Workflows: `deploy.yml` (export+deploy, `site` input; dictummedia defaults written in the YAML
@@ -54,7 +56,8 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
 ## Static-site specifics
 
 - `_headers`: 30-day cache for uploads/plugins/themes/wp-includes; `elementor/css` no-cache;
-  `Access-Control-Allow-Origin *` on fonts (so the wp. editor shows the right fonts).
+  `Access-Control-Allow-Origin *` on fonts (so the wp. editor shows the right fonts); `/assets-css/*`
+  (merged CSS, named by content hash) is cached for a year, immutable.
 - Forms: dictummedia uses Ninja Forms markup + the Web3Forms snippet (static copy only, detected via
   `<meta name="static-export">`). Web3Forms blocks scripted browsers from data centres: real sends
   must be tested from a normal browser.

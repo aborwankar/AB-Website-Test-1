@@ -175,7 +175,8 @@ def fix_elementor_markup(html):
 
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
-                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100):
+                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False):
+        self.merge_css = merge_css
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
         if p.scheme not in ("http", "https") or not p.netloc:
@@ -505,6 +506,8 @@ class Exporter:
         self.add_plugin_chunks()
         self.prune_broken_srcset()
         self.freeze_ninja_forms()
+        if self.merge_css:
+            self.merge_blocking_css()
         self.write_404()
         self.write_extras()
         self.report()
@@ -652,6 +655,106 @@ class Exporter:
             else:
                 log(f"Plugin files: {slug} not available on WordPress.org (premium or custom) - skipped [{'; '.join(tried)[:300]}]")
 
+    LINK_RUN_RE = re.compile(r"(?:<link\b[^>]*>[ \t\r\n]*)+", re.I)
+    LINK_TAG_ONE_RE = re.compile(r"<link\b[^>]*>", re.I)
+
+    def _css_file_for(self, tag):
+        """Local file and root path for a plain, always-applied stylesheet link, else None."""
+        if not re.search(r"""\brel=["']stylesheet["']""", tag, re.I):
+            return None
+        if re.search(r"\b(disabled|onload|data-no-merge)\b", tag, re.I):
+            return None
+        m = re.search(r"""\bmedia=["']([^"']*)["']""", tag, re.I)
+        if m and m.group(1).strip().lower() not in ("", "all"):
+            return None
+        m = re.search(r"""\bhref=["']([^"']+)["']""", tag, re.I)
+        if not m:
+            return None
+        u = urllib.parse.urlsplit(m.group(1).replace("&#038;", "&"))
+        if u.netloc and u.netloc.lower() not in self.hosts and (not self.target or u.netloc.lower() != urllib.parse.urlsplit(self.target).netloc.lower()):
+            return None
+        path = urllib.parse.unquote(u.path)
+        if not path.startswith("/") or not path.endswith(".css"):
+            return None
+        full = os.path.abspath(os.path.join(self.out, path.lstrip("/")))
+        if not full.startswith(self.out + os.sep) or not os.path.isfile(full):
+            return None
+        return full, path
+
+    CSS_REL_RE = re.compile(r"""url\(\s*(['"]?)([^'")]+?)\1\s*\)""", re.I)
+
+    def _css_for_merge(self, full, path):
+        css = open(full, encoding="utf-8", errors="replace").read()
+        if CSS_IMPORT_RE.search(css):
+            return None  # keep @import files as they are
+        css = re.sub(r"@charset\s+[^;]+;", "", css, flags=re.I)
+        css = re.sub(r"/\*#\s*sourceMappingURL=[^*]*\*/", "", css)
+        base = posixpath.dirname(path)
+
+        def fix(m):
+            q, u = m.group(1), m.group(2).strip()
+            if re.match(r"^(?:[a-z][a-z0-9+.-]*:|//|/|#)", u, re.I):
+                return m.group(0)
+            return f"url({q}{posixpath.normpath(posixpath.join(base, u))}{q})"
+        return self.CSS_REL_RE.sub(fix, css)
+
+    def merge_blocking_css(self):
+        """Merge each run of neighbouring plain stylesheet links in <head> into one file (same order,
+        so the cascade is unchanged). Fewer render-blocking requests; design stays identical."""
+        out_dir = os.path.join(self.out, "assets-css")
+        before = after = pages = 0
+        for root, _, files in os.walk(self.out):
+            for name in files:
+                if not name.endswith(".html"):
+                    continue
+                fp = os.path.join(root, name)
+                html = open(fp, encoding="utf-8", errors="replace").read()
+                head_end = html.lower().find("</head>")
+                if head_end < 0:
+                    continue
+                head, rest = html[:head_end], html[head_end:]
+                n = [0]
+
+                def do_run(m):
+                    tags = self.LINK_TAG_ONE_RE.findall(m.group(0))
+                    groups, cur = [], []
+                    for t in tags:
+                        f = self._css_file_for(t)
+                        css = self._css_for_merge(*f) if f else None
+                        if css is None:
+                            if cur:
+                                groups.append(cur)
+                            groups.append(t)
+                            cur = []
+                        else:
+                            cur.append((t, css))
+                    if cur:
+                        groups.append(cur)
+                    res = []
+                    for g in groups:
+                        if isinstance(g, str):
+                            res.append(g)
+                        elif len(g) == 1:
+                            res.append(g[0][0])
+                        else:
+                            body = "\n".join(c for _, c in g)
+                            h = __import__("hashlib").sha1(body.encode("utf-8")).hexdigest()[:12]
+                            os.makedirs(out_dir, exist_ok=True)
+                            with open(os.path.join(out_dir, h + ".css"), "w", encoding="utf-8") as f:
+                                f.write(body)
+                            n[0] += len(g)
+                            res.append(f"<link rel='stylesheet' id='merged-css-{h}' href='{self.target}/assets-css/{h}.css' media='all' />")
+                    return "\n".join(res) + "\n"
+
+                new_head = self.LINK_RUN_RE.sub(do_run, head)
+                if new_head != head:
+                    pages += 1
+                    before += n[0]
+                    after += len(re.findall(r"id='merged-css-", new_head)) - len(re.findall(r"id='merged-css-", head))
+                    with open(fp, "w", encoding="utf-8") as f:
+                        f.write(new_head + rest)
+        log(f"Merged CSS: {pages} pages, {before} stylesheet links combined into {after} files")
+
     def write_404(self):
         url = self.source + "/__static-export-404-check__/"
         status, _, body, _ = self.fetch(url)
@@ -718,6 +821,8 @@ class Exporter:
                  "/wp-content/themes/*\n" + month,
                  "/wp-includes/*\n" + month,
                  "/wp-content/uploads/elementor/css/*\n  ! Cache-Control\n",
+                 # Merged CSS is named by a hash of its content, so it can be cached for good
+                 "/assets-css/*\n  Cache-Control: public, max-age=31536000, immutable\n",
                  # Let the WordPress editor (on its own address) use the site's fonts
                  "/*.woff2\n  Access-Control-Allow-Origin: *\n",
                  "/*.woff\n  Access-Control-Allow-Origin: *\n",
@@ -761,6 +866,8 @@ def main():
                     help="Refuse to finish (so nothing is deployed) if fewer files than this were exported")
     ap.add_argument("--replace", action="append", default=[], metavar="OLD=NEW",
                     help="Fix text before crawling, e.g. an old host left in the content (repeatable)")
+    ap.add_argument("--merge-css", action="store_true",
+                    help="Merge neighbouring stylesheet links in <head> into one hashed file per run (fewer render-blocking requests)")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
     ap.add_argument("--plugin-zip-base", default="https://downloads.wordpress.org/plugin/",
                     help="Where to download official plugin zips for on-demand script chunks")
@@ -781,7 +888,7 @@ def main():
             replaces.append((old, new))
 
     Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
-             a.plugin_zip_base, site_dir, replaces, a.min_files).run()
+             a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css).run()
 
 
 if __name__ == "__main__":

@@ -40,3 +40,13 @@ start of the dictummedia.com move. Details not recorded at the time are marked *
 - Some internet providers kept using the old nameservers and got redirected to wp. → also point
   the old zone's A records at Cloudflare (TTL 300) at the switch.
 - Optimization Detective (and related plugins) were deactivated after the move *(which others: unknown)*.
+
+## 18 Dec 2026 – PageSpeed "Render-blocking requests" (est. 720 ms)
+
+- Cause: ~32 stylesheet links in `<head>` (Elementor widget CSS, Kadence, UAE/HFE, Essential Addons,
+  FooGallery, 6 local Google-font CSS files) plus jQuery and Elementor scripts. Zaraz is injected at the
+  edge, adds no tag to the HTML and is not in the audit. Elementor "Inline Font Icons" was already on;
+  Optimized Markup / Optimized CSS Files (alpha) are off on purpose (markup changes risk the design).
+- Fix: `mirror.py --merge-css` (32 links → 4). Script defer was NOT touched (CLS lesson above).
+- Not done: fonts (Open Sans, Nunito, Barlow Condensed, Montserrat, Roboto, Roboto Slab) – owner said leave.
+- Check after deploy: run `lighthouse.yml` for https://ankurborwankar.com/ (mobile), and `check.yml`.
