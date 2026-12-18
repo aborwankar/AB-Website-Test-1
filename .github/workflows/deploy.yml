@@ -104,6 +104,12 @@ jobs:
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
 
+      - name: Require a real 404 page (dictummedia)
+        if: env.SITE == 'dictummedia'
+        run: |
+          # Without site/404.html Pages serves the homepage with HTTP 200 for every unknown URL.
+          test -s site/404.html || { echo "::error::site/404.html missing: wp. no longer answers unknown URLs with 404 (Rank Math > Redirections > Fallback Behavior must be Default 404)"; exit 1; }
+
       - name: Keep the export report
         if: always()
         uses: actions/upload-artifact@v4

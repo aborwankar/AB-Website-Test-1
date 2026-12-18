@@ -26,7 +26,7 @@ Active. Static copy on Cloudflare Pages; WordPress is the editor only. Owner: An
 - Plugins that matter: Elementor, Essential Addons, UAE header/footer, Ninja Forms, Rank Math, WPCode Lite, WP-Optimize, UpdraftPlus, Easy MCP AI.
 - WPCode snippets: 5878 deploy trigger, 5877 Web3Forms, 5876 GA4 (inactive), 5807/5742/5741/5739/5738 performance, 5736 Zoho SalesIQ.
 - Rank Math redirects on wp. do not reach visitors; the live 301s are `redirects.txt` (written to Pages `_redirects`).
-- Rank Math 404 fallback is set to **homepage** (see Known issues).
+- Rank Math Redirections fallback must stay **Default 404** (was "homepage" until 18 Dec 2026, see Known issues).
 
 ## Files in this folder
 `redirects.txt`, `robots.txt`, `extra-urls.txt`, `zone-names.txt`, `GO-LIVE.md`. WPCode snippets: `/wordpress/dictummedia/`.
@@ -40,4 +40,4 @@ Active. Static copy on Cloudflare Pages; WordPress is the editor only. Owner: An
 ### Unknown URLs return 200 with the homepage instead of 404 (found 18 Dec 2026)
 - `dictummedia.com/wp-`, `/anything`, `/xmlrpc.php` all answer **HTTP 200 with the homepage HTML** (not a redirect). Same on `dictummedia.pages.dev`.
 - Cause: Rank Math Redirections "Fallback behavior" = Redirect to homepage (`redirections_fallback: homepage`). On wp., unknown URLs return 301 to the homepage (confirmed), so `mirror.py` `write_404()` follows the redirect, sees 200, and writes no `404.html`. Pages without a top-level `404.html` behaves like an SPA and serves `/index.html` with 200 for every unknown path.
-- Fix (not applied yet): set Rank Math > Redirections > Settings > Fallback Behavior to **Default 404**, clear caches, run a deploy, then check `/404.html` exists and `/wp-` returns 404. Optional safeguard: make `write_404()` fail the run when it gets no 404.
+- Fix applied 18 Dec 2026: Rank Math `redirections_fallback` set to `default` (wp. now returns 404), caches cleared, deploy re-run. `deploy.yml` now fails a dictummedia export that has no `site/404.html`; `mirror.py` logs a WARNING when it cannot capture a 404.

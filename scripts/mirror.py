@@ -673,6 +673,9 @@ class Exporter:
             text = self.rewrite(raw)
             with open(os.path.join(self.out, "404.html"), "w", encoding="utf-8") as f:
                 f.write(text)
+        else:
+            log(f"WARNING: no 404.html written: {url} answered {status}, not 404 (a 'redirect 404s to the homepage' "
+                "setting?). Pages then serves the homepage with 200 for every unknown URL.")
 
     def write_extras(self):
         lines = []
