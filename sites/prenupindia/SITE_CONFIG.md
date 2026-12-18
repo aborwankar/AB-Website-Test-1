@@ -13,7 +13,7 @@ Last updated 18 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 | Per-site files | `sites/prenupindia/` (redirects, robots, `_routes.json`, `functions/`), `wordpress/prenupindia/` (WPCode snippets) |
 | Stack seen on the live HTML (18 Dec 2026) | WordPress 7.2, Elementor 4.4.3, LiteSpeed Cache (combined CSS and JS), Performance Lab plugins |
 
-Note: `docs/SITES-CONTEXT.md` (12 Dec) still lists prenupindia.com as not migrated; `site.env` says live and the live response comes from Cloudflare. Update that doc if confirmed.
+Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (`site.env` `LIVE=true`; `prenupindia.pages.dev` matches the live HTML). `docs/SITES-CONTEXT.md` updated to match.
 
 ## Rules
 - Ask before deleting anything. Keep the design unchanged.
