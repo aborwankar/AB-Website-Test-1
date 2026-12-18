@@ -36,3 +36,8 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
 - Deployed via `deploy.yml` site=prenupindia (runs 50225457606, 50235871547).
 - Not merged: branch `claude/prenupindia-async-css` (async CSS without critical CSS flashes unstyled content).
 - Open: turn on LiteSpeed CCSS/UCSS after the QUIC.cloud quota resets (reminder 12 Jan 2027). Other ideas: trim Essential Addons to Ninja Forms + Post Grid, drop unused Roboto/Roboto Slab, turn off Cloudflare Web Analytics and Email Obfuscation if unused.
+
+## 18 Dec 2026 (later)
+- Essential Addons: turned off 43 unused elements on wp. (kept Post Grid, Ninja Form, Post Duplicator). Old list: `sites/prenupindia/eael-settings-before-2026-12-18.json`. Result: pages identical; combined CSS size unchanged (EA CSS was already limited to what pages use), so little or no gain. Undo: `wp option update eael_save_settings '<json from file>' --format=json`, then clear LiteSpeed + Elementor caches.
+- Font preload snippet written to `wordpress/prenupindia/font-preload-snippet.php` (Rammetto One, Karla 800, Montserrat latin files, front page only). The assistant could not create WPCode snippets (needs a person's approval); the owner pastes it into WPCode, then deploys.
+- Cloudflare Web Analytics left on (owner decision).
