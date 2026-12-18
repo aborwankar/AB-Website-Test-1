@@ -105,6 +105,7 @@ jobs:
           [ "$SITE" = "ankurborwankar" ] && args+=(--merge-css --early-hints)
           [ "$SITE" = "prenupindia" ] && args+=(--early-hints)
           [ "$SITE" = "borwankarlaw" ] && args+=(--early-hints)
+          [ "$SITE" = "dictummedia" ] && args+=(--early-hints)
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
 
