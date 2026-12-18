@@ -175,8 +175,9 @@ def fix_elementor_markup(html):
 
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
-                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False):
+                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False, early_hints=False):
         self.merge_css = merge_css
+        self.early_hints = early_hints
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
         if p.scheme not in ("http", "https") or not p.netloc:
@@ -827,10 +828,43 @@ class Exporter:
                  "/*.woff2\n  Access-Control-Allow-Origin: *\n",
                  "/*.woff\n  Access-Control-Allow-Origin: *\n",
                  "/*.ttf\n  Access-Control-Allow-Origin: *\n"]
+        hints = self.early_hint_links() if self.early_hints else []
+        if hints:  # Cloudflare turns these Link headers into 103 Early Hints for the home page
+            rules.append("/\n" + "".join(f"  Link: {h}\n" for h in hints))
+            log(f"Early Hints: {len(hints)} Link headers on /")
         if self.noindex:
             rules.insert(0, "/*\n  X-Robots-Tag: noindex\n")
         with open(os.path.join(self.out, "_headers"), "w", encoding="utf-8") as f:
             f.write("\n".join(rules))
+
+    def early_hint_links(self):
+        """Link headers for the home page, copied from tags it already has in <head>: the
+        hand-written image preloads (hero) and the merged stylesheets. Same files, earlier."""
+        path = os.path.join(self.out, "index.html")
+        if not os.path.exists(path):
+            return []
+        with open(path, encoding="utf-8", errors="replace") as f:
+            head = f.read().split("</head>", 1)[0]
+        def attr(tag, name):
+            m = re.search(r'\b' + name + r'=["\']([^"\']*)["\']', tag, re.I)
+            return m.group(1) if m else ""
+        out = []
+        for tag in re.findall(r"<link\b[^>]*>", head, re.I):
+            rel, href = attr(tag, "rel").lower(), attr(tag, "href")
+            href = re.sub(r"^https?://[^/]+", "", href)
+            if not href.startswith("/") or any(c in href for c in '<> ;,"'):
+                continue
+            if rel == "preload" and attr(tag, "as") == "image":
+                parts = [f"<{href}>", "rel=preload", "as=image"]
+                for k in ("type", "media"):
+                    if attr(tag, k):
+                        parts.append(f'{k}="{attr(tag, k)}"')
+                if attr(tag, "fetchpriority"):
+                    parts.append(f'fetchpriority={attr(tag, "fetchpriority")}')
+                out.append("; ".join(parts))
+            elif rel == "stylesheet" and href.startswith("/assets-css/"):
+                out.append(f"<{href}>; rel=preload; as=style")
+        return out[:20]
 
     def report(self):
         log("")
@@ -868,6 +902,8 @@ def main():
                     help="Fix text before crawling, e.g. an old host left in the content (repeatable)")
     ap.add_argument("--merge-css", action="store_true",
                     help="Merge neighbouring stylesheet links in <head> into one hashed file per run (fewer render-blocking requests)")
+    ap.add_argument("--early-hints", action="store_true",
+                    help="Send the home page's hero preloads and merged CSS as Link headers (Cloudflare Early Hints)")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
     ap.add_argument("--plugin-zip-base", default="https://downloads.wordpress.org/plugin/",
                     help="Where to download official plugin zips for on-demand script chunks")
@@ -888,7 +924,7 @@ def main():
             replaces.append((old, new))
 
     Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
-             a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css).run()
+             a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css, a.early_hints).run()
 
 
 if __name__ == "__main__":
