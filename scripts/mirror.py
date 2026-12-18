@@ -862,7 +862,9 @@ class Exporter:
                 if attr(tag, "fetchpriority"):
                     parts.append(f'fetchpriority={attr(tag, "fetchpriority")}')
                 out.append("; ".join(parts))
-            elif rel == "stylesheet" and href.startswith("/assets-css/"):
+            elif rel == "preload" and attr(tag, "as") == "font" and href.endswith(".woff2"):
+                out.append(f'<{href}>; rel=preload; as=font; type="font/woff2"; crossorigin')
+            elif rel == "stylesheet" and href.startswith(("/assets-css/", "/wp-content/litespeed/css/")):
                 out.append(f"<{href}>; rel=preload; as=style")
         return out[:20]
 
