@@ -1,0 +1,21 @@
+name: Check redirects
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Site with sites/<site>/redirects.txt (domain is <site>.com unless base is set)"
+        default: prenupindia
+      base:
+        description: "Override base URL (blank = https://<site>.com)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_redirects.py "${{ inputs.site }}" "${{ inputs.base }}"
