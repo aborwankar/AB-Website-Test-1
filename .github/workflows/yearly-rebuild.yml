@@ -3,12 +3,12 @@ name: Yearly rebuild (copyright year)
 # Rebuilds prenupindia.com and dictummedia.com once a year so the footers' copyright year
 # ("Copyright © 2024 - [hfe_current_year] Prenup India", "Copyright © 2017 - [hfe_current_year] Dictum Media, Inc.")
 # moves to the new year.
-# The static site only changes on a rebuild, so this runs deploy.yml right after midnight IST.
+# The static site only changes on a rebuild, so this runs deploy.yml early on 1 January.
 on:
   schedule:
-    # 00:05 IST on 1 January = 18:35 UTC on 31 December (GitHub cron runs in UTC;
-    # scheduled runs can start a few minutes late when GitHub is busy).
-    - cron: "35 18 31 12 *"
+    # 00:15 UTC on 1 January = 05:45 IST (GitHub cron runs in UTC). Kept after midnight UTC so it
+    # runs after GitHub's monthly Actions usage reset; scheduled runs can start a few minutes late.
+    - cron: "15 0 1 1 *"
   # Manual test: Actions tab > Yearly rebuild > Run workflow.
   workflow_dispatch:
 
