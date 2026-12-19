@@ -1,8 +1,9 @@
 name: Yearly rebuild (copyright year)
 
-# Rebuilds prenupindia.com, dictummedia.com and borwankarlaw.com once a year so the footers' copyright year
+# Rebuilds prenupindia.com, dictummedia.com, borwankarlaw.com and ankurborwankar.com once a year so the footers' copyright year
 # ("Copyright © 2024 - [hfe_current_year] Prenup India", "Copyright © 2017 - [hfe_current_year] Dictum Media, Inc.",
-# "Copyright © 2017 - [hfe_current_year] Borwankar Law. All rights reserved.") moves to the new year.
+# "Copyright © 2017 - [hfe_current_year] Borwankar Law. All rights reserved.",
+# "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved.") moves to the new year.
 # The static site only changes on a rebuild, so this runs deploy.yml early on 1 January.
 on:
   schedule:
@@ -20,7 +21,7 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
-      - name: Run deploy.yml for prenupindia, dictummedia and borwankarlaw
+      - name: Run deploy.yml for prenupindia, dictummedia, borwankarlaw and ankurborwankar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -33,3 +34,6 @@ jobs:
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" \
             -f ref=main -f 'inputs[site]=borwankarlaw'
           echo "Queued deploy.yml for borwankarlaw"
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" \
+            -f ref=main -f 'inputs[site]=ankurborwankar'
+          echo "Queued deploy.yml for ankurborwankar"
