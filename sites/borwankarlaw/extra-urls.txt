@@ -1,4 +1,4 @@
 # Extra pages or files the exporter should always fetch for borwankarlaw.com, one per line.
 # Paths are relative to the site, e.g. /wp-content/plugins/elementor/assets/js/some-chunk.bundle.min.js
 /page-sitemap.xml
-/tm-tracker-38a0B29/
+/tm-tracker-38a0b29/
