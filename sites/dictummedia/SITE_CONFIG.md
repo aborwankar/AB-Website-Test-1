@@ -26,6 +26,7 @@ Active. Static copy on Cloudflare Pages; WordPress is the editor only. Owner: An
 - Plugins that matter: Elementor, Essential Addons, UAE header/footer, Ninja Forms, Rank Math, WPCode Lite, WP-Optimize, UpdraftPlus, Easy MCP AI.
 - WPCode snippets: 5878 deploy trigger, 5877 Web3Forms, 5876 GA4 (inactive), 5807/5742/5741/5739/5738 performance, 5736 Zoho SalesIQ.
 - Rank Math redirects on wp. do not reach visitors; the live 301s are `redirects.txt` (written to Pages `_redirects`).
+- Footer (19 Dec 2026): UAE/HFE template "Footer 1" (1319), Display On Entire Website, Canvas on. Pages carry no footer sections; new pages need none. Copyright year is `[hfe_current_year]`; `yearly-rebuild.yml` rebuilds on 1 Jan so the static copy shows the new year. Header: HFE "Old Header - Copy" (5497), Entire Website.
 - Rank Math Redirections fallback must stay **Default 404** (was "homepage" until 18 Dec 2026, see Known issues).
 
 ## Files in this folder

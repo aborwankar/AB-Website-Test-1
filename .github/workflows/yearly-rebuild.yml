@@ -1,7 +1,8 @@
 name: Yearly rebuild (copyright year)
 
-# Rebuilds prenupindia.com once a year so the footer's copyright year
-# ("Copyright © 2024 - [hfe_current_year] Prenup India") moves to the new year.
+# Rebuilds prenupindia.com and dictummedia.com once a year so the footers' copyright year
+# ("Copyright © 2024 - [hfe_current_year] Prenup India", "Copyright © 2017 - [hfe_current_year] Dictum Media, Inc.")
+# moves to the new year.
 # The static site only changes on a rebuild, so this runs deploy.yml right after midnight IST.
 on:
   schedule:
@@ -19,10 +20,13 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
-      - name: Run deploy.yml for prenupindia
+      - name: Run deploy.yml for prenupindia and dictummedia
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" \
             -f ref=main -f 'inputs[site]=prenupindia'
           echo "Queued deploy.yml for prenupindia"
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" \
+            -f ref=main -f 'inputs[site]=dictummedia'
+          echo "Queued deploy.yml for dictummedia"
