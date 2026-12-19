@@ -25,12 +25,13 @@ Last updated 19 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`. History: `sites
 - 12 posts (non-Elementor) under /featured-articles/. The /featured-articles/ archive shadows page 25528.
 - 404 page has no footer today.
 
-## Footer (as of 19 Dec 2026)
-- Before the work: the 9 pages each hardcode 3 sections (black "Connect With Ankur" strip, "Footer Main" bg #FCF8FC, bottom bar). Posts and the archive use HFE template "Footer 1" (ID 25609), which was a stale 2020 version.
-- Contact's "Connect With Ankur" strip (0a9e477) sits mid-page, above "Spoken At".
-- Footer 1 (25609) was rebuilt on 19 Dec 2026 to the 2026 footer (Connect strip + Main + bottom bar). Copyright: "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved." The static site bakes the year in at build time, so a yearly rebuild is needed (see below).
-- Page footers are removed only after the owner approves previews and sets Display On in UAE > Header & Footer Builder. The connector cannot read or change UAE Display On / Canvas settings.
-- Status of the rollout is tracked in the project thread "Plan footer consolidation into HFE templates"; update this section when it finishes.
+## Footer (since 19 Dec 2026)
+- Footers come from HFE templates (wp-admin: UAE > Header & Footer Builder), not from page content. "Footer 1" (ID 25609) is on Entire Website except Contact; "Footer 1 - Contact Only" (ID 37450) is on Contact only. Both have "Enable for Elementor Canvas" on. Pages use the Full Width template and the footer still renders.
+- Footer 1 = black "Connect With Ankur" strip + Footer Main (#FCF8FC) + bottom bar. The Contact-only copy has no strip because Contact keeps its own "Connect With Ankur" strip mid-page, above "Spoken At".
+- Copyright: "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved." (shown with an en dash). The static site bakes the year in at build time, so `.github/workflows/yearly-rebuild.yml` runs deploy.yml for ankurborwankar at 00:15 UTC on 1 January (PR #45).
+- New pages and posts need no footer sections of their own.
+- Photos and Articles lost the small arrow notch that sat above their strip (owner chose to drop it, 19 Dec 2026). Elementor revisions of every stripped page are kept.
+- Test drafts "TEST footer - Home/Contact/Author" (37438, 37439, 37440) were made for previews; trash only with the owner's yes.
 
 ## Decisions and history
 - 18 Dec 2026: deleted Performance Lab, Classic Editor, Image Placeholders and WP-Optimize; deactivated View Transitions (replaced by WPCode CSS snippet "View transitions (native CSS, replaces View Transitions plugin) - By Claude", copy `wordpress/ankurborwankar/view-transitions-snippet.css`). Speculative Loading kept. Modern Image Formats and Enhanced Responsive Images left active.
