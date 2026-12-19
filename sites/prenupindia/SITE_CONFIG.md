@@ -41,3 +41,8 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
 - Essential Addons: turned off 43 unused elements on wp. (kept Post Grid, Ninja Form, Post Duplicator). Old list: `sites/prenupindia/eael-settings-before-2026-12-18.json`. Result: pages identical; combined CSS size unchanged (EA CSS was already limited to what pages use), so little or no gain. Undo: `wp option update eael_save_settings '<json from file>' --format=json`, then clear LiteSpeed + Elementor caches.
 - Font preload snippet written to `wordpress/prenupindia/font-preload-snippet.php` (Rammetto One, Karla 800, Montserrat latin files, front page only). The assistant could not create WPCode snippets (needs a person's approval); the owner pastes it into WPCode, then deploys.
 - Cloudflare Web Analytics left on (owner decision).
+
+## 19 Dec 2026: footers moved to Header & Footer Builder (UAE)
+- Footers come from HFE templates (wp-admin: UAE > Header & Footer Builder), not from page content: Footer Grey (7890) on all pages except Contact, Teej Package and backup page 9262; Footer White (7884) on all posts; Footer Contact Page (9450) on Contact only. All have "Enable for Elementor Canvas" on.
+- New pages and posts need no footer sections of their own. Draft 9425 (NRI page) still has its own footer sections: remove them before publishing.
+- Copyright: "Copyright © 2024 - [hfe_current_year] Prenup India. All rights reserved." The static site bakes the year in at build time, so `.github/workflows/yearly-rebuild.yml` runs deploy.yml for prenupindia at 00:05 IST every 1 January.

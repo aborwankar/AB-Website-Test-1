@@ -1,0 +1,28 @@
+name: Yearly rebuild (copyright year)
+
+# Rebuilds prenupindia.com once a year so the footer's copyright year
+# ("Copyright © 2024 - [hfe_current_year] Prenup India") moves to the new year.
+# The static site only changes on a rebuild, so this runs deploy.yml right after midnight IST.
+on:
+  schedule:
+    # 00:05 IST on 1 January = 18:35 UTC on 31 December (GitHub cron runs in UTC;
+    # scheduled runs can start a few minutes late when GitHub is busy).
+    - cron: "35 18 31 12 *"
+  # Manual test: Actions tab > Yearly rebuild > Run workflow.
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run deploy.yml for prenupindia
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" \
+            -f ref=main -f 'inputs[site]=prenupindia'
+          echo "Queued deploy.yml for prenupindia"
