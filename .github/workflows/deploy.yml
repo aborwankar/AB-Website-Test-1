@@ -115,6 +115,18 @@ jobs:
           # Without site/404.html Pages serves the homepage with HTTP 200 for every unknown URL.
           test -s site/404.html || { echo "::error::site/404.html missing: wp. no longer answers unknown URLs with 404 (Rank Math > Redirections > Fallback Behavior must be Default 404)"; exit 1; }
 
+      - name: Require footer CSS on every page (dictummedia)
+        if: env.SITE == 'dictummedia'
+        run: |
+          # Footer template 1319 (UAE/HFE) is excluded from the WP-Optimize CSS merge, so every page that renders it
+          # must link its own post-1319.css. A page with the footer markup but no link goes live with an unstyled footer.
+          missing=$(grep -rl --include='*.html' 'elementor elementor-1319' site | xargs -r grep -L 'elementor-post-1319-css' || true)
+          if [ -n "$missing" ]; then
+            echo "$missing"
+            echo "::error::Pages above render footer 1319 but do not link post-1319.css (unstyled footer). Check WP-Optimize CSS merge and the Elementor footer CSS on wp. as a logged-out visitor."
+            exit 1
+          fi
+
       - name: Keep the export report
         if: always()
         uses: actions/upload-artifact@v4
