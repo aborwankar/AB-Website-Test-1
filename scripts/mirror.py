@@ -33,7 +33,7 @@ import urllib.request
 # Some shared-host firewalls reject user agents that don't start with "Mozilla/5.0"
 USER_AGENT = "Mozilla/5.0 (compatible; WP-Static-Export/1.1; owner-run site export)"
 MAX_FILES = 18000          # Cloudflare Pages free plan allows 20,000
-WORKERS = 4                # gentle on shared hosting
+WORKERS = 8                # was 4; the crawl pauses 45 s if the host starts refusing requests
 TIMEOUT = 20
 RETRIES = 1
 CHUNK = 100                # URLs per progress line / budget check

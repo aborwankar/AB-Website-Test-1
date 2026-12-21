@@ -128,13 +128,11 @@ jobs:
         run: |
           case "$SITE" in
             ankurborwankar) LIVE="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"; COPY="https://${{ vars.PAGES_PROJECT || 'ankurborwankar' }}.pages.dev"; LEAK="wp.ankurborwankar.com" ;;
-            dictummedia) LIVE="https://wp.dictummedia.com"; COPY="https://dictummedia.com"; LEAK="sh118.global.temp.domains" ;;
-            borwankarlaw) LIVE="https://wp.borwankarlaw.com"; COPY="https://borwankarlaw.com"; LEAK="wp.borwankarlaw.com" ;;
             *)
               f="sites/$SITE/site.env"
               [[ "$SITE" =~ ^[a-z0-9-]+$ && -f "$f" ]] || { echo "Unknown site: $SITE"; exit 1; }
               get() { sed -n "s/^$1=//p" "$f" | head -1; }
-              D=$(get DOMAIN); LEAK="wp.$D"
+              D=$(get DOMAIN); LEAK=$(get CHECK_LEAK); LEAK="${LEAK:-wp.$D}"
               if [ "$(get LIVE)" = "true" ]; then LIVE="https://wp.$D"; COPY="https://$D"
               else LIVE="https://$D"; COPY="https://$(get PAGES_PROJECT).pages.dev"; fi ;;
           esac
