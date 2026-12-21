@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       site:
-        description: "Which site to export: ankurborwankar, dictummedia, borwankarlaw, or any site with sites/<site>/site.env"
+        description: "Which site to export: ankurborwankar, or any site with sites/<site>/site.env (dictummedia, borwankarlaw, prenupindia)"
         default: ankurborwankar
       source:
         description: "Override: WordPress address to crawl (blank = site default)"
@@ -17,7 +17,7 @@ on:
         description: "Override: true/false (blank = site default)"
         default: ""
   # Triggered by WordPress when you publish or update content.
-  # client_payload.site picks the site (no payload = ankurborwankar).
+  # client_payload.site picks the site; a publish without it fails (no silent fallback).
   repository_dispatch:
     types: [wordpress_publish]
 
@@ -37,10 +37,17 @@ jobs:
       - name: Site settings
         env:
           SITE: ${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
+          PAYLOAD_SITE: ${{ github.event.client_payload.site }}
           IN_SOURCE: ${{ inputs.source }}
           IN_TARGET: ${{ inputs.target }}
           IN_NOINDEX: ${{ inputs.noindex }}
         run: |
+          # A WordPress publish must name its site (every trigger snippet sends client_payload.site).
+          # Without it the export used to fall back to ankurborwankar silently.
+          if [ "${{ github.event_name }}" = "repository_dispatch" ] && [ -z "$PAYLOAD_SITE" ]; then
+            echo "::error::wordpress_publish arrived without client_payload.site, so no site was exported. Check that site's 'Static site deploy trigger - By Claude' snippet."
+            exit 1
+          fi
           case "$SITE" in
             ankurborwankar)
               SOURCE_URL="${{ vars.SOURCE_URL || 'https://wp.ankurborwankar.com' }}"
@@ -49,25 +56,6 @@ jobs:
               NOINDEX="${{ vars.NOINDEX || 'false' }}"
               SITE_DIR="scripts"
               REPLACES="" ;;
-            dictummedia)
-              # Defaults in this file on purpose (repo variables belong to ankurborwankar).
-              # LIVE since go-live: WordPress at wp., static site at dictummedia.com.
-              SOURCE_URL="https://wp.dictummedia.com"
-              TARGET_BASE="https://dictummedia.com"
-              PAGES_PROJECT="dictummedia"
-              NOINDEX="false"
-              SITE_DIR="sites/dictummedia"
-              # Old temporary host left in the content by a past search-replace
-              REPLACES="http://sh118.global.temp.domains/~dictumme=https://dictummedia.com|https://sh118.global.temp.domains/~dictumme=https://dictummedia.com|@sh118.global.temp.domains=@dictummedia.com|https%3A%2F%2Fwp.dictummedia.com=https%3A%2F%2Fdictummedia.com" ;;
-            borwankarlaw)
-              # Defaults in this file on purpose (repo variables belong to ankurborwankar).
-              # LIVE since go-live (15 Dec 2026): WordPress at wp., static site at borwankarlaw.com.
-              SOURCE_URL="https://wp.borwankarlaw.com"
-              TARGET_BASE="https://borwankarlaw.com"
-              PAGES_PROJECT="borwankarlaw"
-              NOINDEX="false"
-              SITE_DIR="sites/borwankarlaw"
-              REPLACES='https%3A%2F%2Fwp.borwankarlaw.com=https%3A%2F%2Fborwankarlaw.com|"wp.borwankarlaw.com"="borwankarlaw.com"' ;;
             *)
               # Newer sites: settings in sites/<site>/site.env (made by migrate.yml), no case here
               f="sites/$SITE/site.env"
@@ -76,7 +64,10 @@ jobs:
               D=$(get DOMAIN); PAGES_PROJECT=$(get PAGES_PROJECT); SITE_DIR="sites/$SITE"; REPLACES=$(get EXTRA_REPLACES)
               if [ "$(get LIVE)" = "true" ]; then
                 SOURCE_URL="https://wp.$D"; TARGET_BASE="https://$D"; NOINDEX="false"
-                REPLACES="https%3A%2F%2Fwp.$D=https%3A%2F%2F$D|\"wp.$D\"=\"$D\"${REPLACES:+|$REPLACES}"
+                # HOST_REPLACES=false (dictummedia): only EXTRA_REPLACES, no standard wp.<domain> pairs
+                if [ "$(get HOST_REPLACES)" != "false" ]; then
+                  REPLACES="https%3A%2F%2Fwp.$D=https%3A%2F%2F$D|\"wp.$D\"=\"$D\"${REPLACES:+|$REPLACES}"
+                fi
               else
                 SOURCE_URL="https://$D"; TARGET_BASE="relative"; NOINDEX="true"
               fi ;;
@@ -139,12 +130,6 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Create the Pages project if it does not exist yet
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch=main || true
-
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -158,7 +143,14 @@ jobs:
             if [ -f "$SITE_DIR/_routes.json" ]; then cp "$SITE_DIR/_routes.json" site/_routes.json; fi
             echo "Pages Functions from $SITE_DIR/functions:"; find functions -type f
           fi
-          npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true
+          deploy() { npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true; }
+          # The Pages project already exists for every live site; create it only when the first upload fails
+          # (a new site's first export), then upload again.
+          if ! deploy; then
+            echo "Upload failed; creating Pages project $PAGES_PROJECT in case it does not exist yet, then retrying"
+            npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch=main || true
+            deploy
+          fi
 
       - name: Check the admin-ajax stub answers (sites with Pages Functions only)
         run: |

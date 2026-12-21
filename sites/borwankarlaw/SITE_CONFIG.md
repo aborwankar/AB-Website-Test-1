@@ -8,7 +8,7 @@ Last updated 18 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 |---|---|
 | Public site | https://borwankarlaw.com (Cloudflare Pages project `borwankarlaw`, static since 15 Dec 2026) |
 | Edited in | WordPress + Elementor at wp.borwankarlaw.com (Easy MCP connector "Borwankar Law WordPress") |
-| Build | `deploy.yml` site=borwankarlaw (settings are a `case` in the workflow, no `site.env`) |
+| Build | `deploy.yml` site=borwankarlaw (settings in `sites/borwankarlaw/site.env` since 21 Dec 2026) |
 | Publish | WPCode deploy-trigger snippet (`wordpress/borwankarlaw/trigger-snippet.php`), live ~5 min later |
 | Per-site files | `sites/borwankarlaw/` (redirects, robots, extra-urls, zone-names) |
 
