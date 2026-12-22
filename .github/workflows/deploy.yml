@@ -63,8 +63,8 @@ jobs:
               PAGES_PROJECT="${{ vars.PAGES_PROJECT || 'ankurborwankar' }}"
               NOINDEX="${{ vars.NOINDEX || 'false' }}"
               SITE_DIR="scripts"
-              # merge neighbouring stylesheet links (fewer render-blocking requests)
-              BUILD_ARGS="--merge-css"
+              # merge the page's styles into one file and let the page draw before its scripts run
+              BUILD_ARGS="--merge-css --merge-inline-css --defer-js all --drop-emoji"
               REPLACES="" ;;
             *)
               # Newer sites: settings in sites/<site>/site.env (made by migrate.yml), no case here
@@ -118,6 +118,8 @@ jobs:
           for r in "${pairs[@]}"; do [ -n "$r" ] && args+=(--replace "$r"); done
           # Per-site stylesheet and script handling (BUILD_ARGS in sites/<site>/site.env)
           read -ra build <<< "$BUILD_ARGS"
+          # Pictures to save again as smaller files (sites/<site>/images.txt)
+          if [ -f "$SITE_DIR/images.txt" ]; then pip install --quiet pillow || echo "::warning::Pillow did not install; pictures keep their size"; fi
           args+=("${build[@]}" --early-hints)
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
@@ -131,12 +133,12 @@ jobs:
       - name: Require footer CSS on every page (dictummedia)
         if: env.SITE == 'dictummedia'
         run: |
-          # Footer template 1319 (UAE/HFE) is not part of any merged CSS file, so every page that renders it
-          # must link its own post-1319.css. A page with the footer markup but no link goes live with an unstyled footer.
-          missing=$(grep -rl --include='*.html' 'elementor elementor-1319' site | xargs -r grep -L 'elementor-post-1319-css' || true)
+          # Every page that renders footer template 1319 (UAE/HFE) needs its styles: either its own post-1319.css
+          # link, or a merged file (--merge-css) that holds them. Without either, the footer goes live unstyled.
+          missing=$(python3 -I scripts/require_css.py site 'elementor elementor-1319' 'elementor-post-1319-css' '.elementor-1319 .elementor-element')
           if [ -n "$missing" ]; then
             echo "$missing"
-            echo "::error::Pages above render footer 1319 but do not link post-1319.css (unstyled footer). Check BUILD_ARGS in site.env (no --merge-css here) and the Elementor footer CSS on wp. as a logged-out visitor."
+            echo "::error::Pages above render footer 1319 without its styles. Check BUILD_ARGS in site.env and the Elementor footer CSS on wp. as a logged-out visitor."
             exit 1
           fi
 

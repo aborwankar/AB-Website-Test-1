@@ -1,0 +1,8 @@
+# Pictures saved again as smaller files while the site is built: path, largest width, quality.
+# WordPress keeps the originals. Look at a preview before changing a number here.
+# Home page, phone background behind the firm's name (the largest thing on the first screen)
+/wp-content/uploads/2024/08/abstract-1779625_1920_vertical-576x1024.webp 576 60
+# Home page, portrait (shown about 320 px wide on a phone)
+/wp-content/uploads/2026/03/3_square.jpg 800 76
+# Home page, library photo
+/wp-content/uploads/2023/10/giammarco-boscaro-380907-unsplash-copyright-min.jpg 1920 72

@@ -44,7 +44,7 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
 - `scripts/mirror.py` – exporter. Options: `--site-dir`, `--replace OLD=NEW`, `--min-files`,
   `--merge-css` (merges each run of neighbouring `<link rel=stylesheet>` tags in `<head>` into one hashed
   file in `/assets-css/`, same order so the design is unchanged), `--merge-inline-css` (inline styles too), `--defer-js`,
-  `--drop-emoji`, `--page-query`. Each site's choice is `BUILD_ARGS` in `sites/<site>/site.env` (ankurborwankar's is in
+  `--drop-emoji`, `--page-query`. Pictures listed in `sites/<site>/images.txt` are saved again as smaller files. Each site's choice is `BUILD_ARGS` in `sites/<site>/site.env` (ankurborwankar's is in
   `deploy.yml`). This replaces the caching plugins (LiteSpeed Cache, WP-Optimize): turn a part off by removing its option.
   (refuses to deploy a crawl smaller than 100 files, e.g. a firewall challenge page).
 - `scripts/` – ankurborwankar's redirects.txt / robots.txt / extra-urls.txt; `sites/dictummedia/` – dictummedia's.
@@ -83,7 +83,8 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
 - Lessons: clear Elementor + WP-Optimize caches before rebuilds; Elementor `set_fields` can't write
   image/link fields (use set_image with an attachment ID; upload sub-sizes as their own attachments
   for backgrounds); Easy MCP `wp_cli_run` refuses plugin/config/db commands; site cache clear has a
-  5-minute cooldown; don't retry defer-scripts experiments with Elementor (CLS).
+  5-minute cooldown; don't defer scripts with a plugin on Elementor (CLS); the build's `--defer-js`
+  keeps the order and showed no layout shift (22 Dec 2026).
 
 ## Moving a site: checklist that worked
 

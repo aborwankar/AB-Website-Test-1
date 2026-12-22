@@ -1,0 +1,115 @@
+name: Daily site check
+
+# Opens every page of the four public sites once a day and writes a small summary, status.json, to the branch
+# site-check-status. The Tuesday health check reads only that file. A fault opens an issue (GitHub e-mails it);
+# the issue closes by itself when the site passes again. Nothing on the sites changes, and no form is really sent.
+on:
+  schedule:
+    - cron: "47 20 * * *"        # 2:17 AM IST
+  workflow_dispatch:
+  # Try-out while the check itself is being changed: results are shown in the log, not published
+  pull_request:
+    paths: [".github/workflows/daily-site-check.yml", "scripts/daily_site_check.py"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-site-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [borwankarlaw, prenupindia, dictummedia, ankurborwankar]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Browsers
+        run: |
+          pip install --quiet playwright
+          python3 -m playwright install --with-deps chromium webkit > /dev/null
+      - name: Check every page
+        run: python3 scripts/daily_site_check.py check "${{ matrix.site }}" "results/${{ matrix.site }}.json"
+      - name: Phone speed (median of three)
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do
+            npx --yes lighthouse@12 "https://${{ matrix.site }}.com/" --quiet --only-categories=performance --output=json \
+              --output-path=lh$i.json --chrome-flags="--headless=new --no-sandbox" || true
+          done
+          python3 - "results/${{ matrix.site }}.speed" <<'PY'
+          import glob, json, sys
+          s = sorted(round(json.load(open(f))["categories"]["performance"]["score"] * 100) for f in glob.glob("lh*.json"))
+          print("Phone speed scores:", s)
+          open(sys.argv[1], "w").write(str(s[len(s) // 2]))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.site }}
+          path: results
+          if-no-files-found: ignore
+          retention-days: 8
+
+  report:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: true
+      - name: Summary
+        run: |
+          mkdir -p results status
+          git fetch --depth=1 origin site-check-status && git show FETCH_HEAD:status.json > old.json || echo '{}' > old.json
+          python3 scripts/daily_site_check.py report results old.json status/status.json | tee lines.tsv
+          wc -c status/status.json; cat status/status.json
+      - name: Publish status.json
+        if: github.event_name != 'pull_request'
+        run: |
+          # One commit, replaced each day, on a branch that no site build listens to
+          cd status && git init -q -b site-check-status
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status.json && git commit -q -m "Site check $(date -u +%F)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" site-check-status
+      - name: Open or close an issue for each site
+        if: github.event_name != 'pull_request'
+        run: |
+          RUN="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          while IFS=$'\t' read -r site result faults; do
+            title="Site check failed: $site"
+            n=$(gh issue list --repo "${{ github.repository }}" --state open --search "in:title \"$title\"" --json number,title \
+                --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+            body="$faults
+
+          Details: $RUN"
+            if [ "$result" = fail ]; then
+              if [ -n "$n" ]; then gh issue comment "$n" --repo "${{ github.repository }}" --body "$body"
+              else gh issue create --repo "${{ github.repository }}" --title "$title" --body "$body"; fi
+            elif [ -n "$n" ]; then
+              gh issue close "$n" --repo "${{ github.repository }}" --comment "Passing again. $RUN"
+            fi
+          done < lines.tsv
