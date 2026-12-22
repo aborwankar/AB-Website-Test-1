@@ -74,7 +74,10 @@ jobs:
               body = get(f"/execute/{module}/{func}", params)
               res = body.get("result") or {}
               if not res.get("status"):
-                  raise RuntimeError(f"UAPI {module}/{func} failed: {res.get('errors')}")
+                  raise RuntimeError(
+                      f"UAPI {module}/{func} failed: status={res.get('status')} "
+                      f"errors={res.get('errors')} messages={res.get('messages')} "
+                      f"metadata={res.get('metadata')} body={json.dumps(body)[:300]}")
               return res.get("data")
 
           def api2(module, func, **params):
@@ -94,12 +97,25 @@ jobs:
                   errors.append(f"{label}: {e}")
                   return default
 
+          def both(label, u, a, default):
+              try:
+                  return u()
+              except Exception as e1:
+                  try:
+                      return a()
+                  except Exception as e2:
+                      errors.append(f"{label}: {e1} | API2: {e2}")
+                      return default
+
           lines = []
           def add(s=""):
               lines.append(s)
 
           # Domains
-          doms = attempt("DomainInfo/list_domains", lambda: uapi("DomainInfo", "list_domains"), {}) or {}
+          doms = both("DomainInfo/list_domains", lambda: uapi("DomainInfo", "list_domains"),
+                      lambda: api2("DomainInfo", "listdomains"), {})
+          if not isinstance(doms, dict):
+              doms = {}
           main = doms.get("main_domain", "")
           addons = doms.get("addon_domains", []) or []
           subs = doms.get("sub_domains", []) or []
@@ -107,10 +123,12 @@ jobs:
           mail_domains = [d for d in [main] + addons if d]
 
           # Mailboxes
-          pops = attempt("Email/list_pops_with_disk", lambda: uapi("Email", "list_pops_with_disk"), []) or []
+          pops = both("Email/list_pops_with_disk", lambda: uapi("Email", "list_pops_with_disk"),
+                      lambda: api2("Email", "listpopswithdisk"), []) or []
 
           # Forwarders
-          fwd = attempt("Email/list_forwarders", lambda: uapi("Email", "list_forwarders"), []) or []
+          fwd = both("Email/list_forwarders", lambda: uapi("Email", "list_forwarders"),
+                     lambda: api2("Email", "listforwards"), []) or []
           dfwd = []
           for d in mail_domains:
               dfwd += attempt(f"Email/list_domain_forwarders {d}",
@@ -122,7 +140,8 @@ jobs:
               forward_map.setdefault(dest, []).append(str(f.get("forward", "")))
 
           # Databases
-          dbs = attempt("Mysql/list_databases", lambda: uapi("Mysql", "list_databases"), []) or []
+          dbs = both("Mysql/list_databases", lambda: uapi("Mysql", "list_databases"),
+                     lambda: api2("Mysql", "listdbs"), []) or []
 
           # Cron (UAPI first, API 2 fallback)
           def cron():
@@ -162,7 +181,7 @@ jobs:
           add("")
           add("## MySQL databases (map each to its site via wp-config, not done here)")
           for db in dbs:
-              name = db.get("database", db) if isinstance(db, dict) else db
+              name = db.get("database", db.get("db", db)) if isinstance(db, dict) else db
               add(f"  {name}")
           add("")
           add("## Cron jobs")
@@ -171,7 +190,10 @@ jobs:
           for c in crons:
               if isinstance(c, dict):
                   sched = " ".join(str(c.get(k, "*")) for k in ("minute", "hour", "day", "month", "weekday"))
-                  add(f"  {sched}  {c.get('command', c.get('cmd', ''))}")
+                  cmd = str(c.get("command", c.get("cmd", "")) or "").strip()
+                  if not cmd:
+                      continue
+                  add(f"  {sched}  {cmd}")
               else:
                   add(f"  {c}")
           if errors:
