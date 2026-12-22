@@ -12,8 +12,8 @@ name: cPanel inventory
 # publish_report is true, is pushed to the "reports" branch. The repo is public, so the
 # encrypted file is public too; it is unreadable without the private key.
 #
-# Needs repo secrets CPANEL_URL (e.g. https://mail.dictummedia.com:2083), CPANEL_USER,
-# CPANEL_API_TOKEN (same names as migrate.yml), and repo variable CPANEL_REPORT_PUBKEY.
+# Needs repo secret CPANEL_TOKEN, repo variables CPANEL_USER and CPANEL_HOST
+# (e.g. mail.dictummedia.com; port 2083 is added), and repo variable CPANEL_REPORT_PUBKEY.
 # The token is only sent in the Authorization header and is never printed.
 on:
   workflow_dispatch:
@@ -31,18 +31,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CPANEL_URL: ${{ secrets.CPANEL_URL }}
-      CPANEL_USER: ${{ secrets.CPANEL_USER }}
-      CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+      CPANEL_HOST: ${{ vars.CPANEL_HOST }}
+      CPANEL_USER: ${{ vars.CPANEL_USER }}
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Check secrets and reach cPanel
         run: |
-          if [ -z "$CPANEL_URL" ] || [ -z "$CPANEL_USER" ] || [ -z "$CPANEL_API_TOKEN" ]; then
-            echo "cPanel secrets (CPANEL_URL, CPANEL_USER, CPANEL_API_TOKEN) are not set"; exit 1
-          fi
-          code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$CPANEL_URL/" || true)
+          for v in CPANEL_HOST CPANEL_USER CPANEL_TOKEN; do
+            if [ -z "${!v}" ]; then
+              echo "$v is empty. Set CPANEL_HOST and CPANEL_USER as repo variables, CPANEL_TOKEN as a repo secret"; exit 1
+            fi
+          done
+          code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://$CPANEL_HOST:2083/" || true)
           if [ -z "$code" ] || [ "$code" = "000" ]; then
             echo "cPanel at port 2083 is unreachable from the GitHub runner; stopping. No report written."
             exit 1
@@ -54,8 +56,8 @@ jobs:
           python3 -I - <<'PY'
           import json, os, urllib.parse, urllib.request
 
-          BASE = os.environ["CPANEL_URL"].rstrip("/")
-          TOKEN = os.environ["CPANEL_API_TOKEN"]
+          BASE = f"https://{os.environ['CPANEL_HOST']}:2083"
+          TOKEN = os.environ["CPANEL_TOKEN"]
           AUTH = f"cpanel {os.environ['CPANEL_USER']}:{TOKEN}"
           OUT = "cpanel-inventory.txt"
           errors = []
