@@ -88,6 +88,9 @@ jobs:
           python-version: "3.12"
 
       - name: Export the WordPress site to static files
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           args=()
           IFS='|' read -ra pairs <<< "$REPLACES"
