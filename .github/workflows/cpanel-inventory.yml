@@ -4,18 +4,22 @@ name: cPanel inventory
 # hosted domains and cron jobs on the shared cPanel account through UAPI (API 2 for cron
 # if UAPI lacks it). Changes nothing on cPanel or DNS.
 #
-# Output: cpanel-inventory.txt, uploaded as a workflow artifact. It is pushed to the
-# "reports" branch only when publish_report is true. This repo is public, so anyone can
-# read the artifact, the run log and that branch: make the repo private before publishing.
+# The report is encrypted (gpg) to the public key in repo variable CPANEL_REPORT_PUBKEY
+# before anything is saved. Plaintext never leaves the runner. The job fails if that
+# variable is missing. Only the owner's private key can decrypt it:
+#   gpg --decrypt cpanel-inventory.txt.gpg > cpanel-inventory.txt
+# The encrypted file is a workflow artifact (3-day retention) and, only when
+# publish_report is true, is pushed to the "reports" branch. The repo is public, so the
+# encrypted file is public too; it is unreadable without the private key.
 #
 # Needs repo secrets CPANEL_URL (e.g. https://mail.dictummedia.com:2083), CPANEL_USER,
-# CPANEL_API_TOKEN (same names as migrate.yml). The token is only sent in the Authorization
-# header and is never printed.
+# CPANEL_API_TOKEN (same names as migrate.yml), and repo variable CPANEL_REPORT_PUBKEY.
+# The token is only sent in the Authorization header and is never printed.
 on:
   workflow_dispatch:
     inputs:
       publish_report:
-        description: "Push the report to the reports branch (public repo: read the note above first)"
+        description: "Also push the encrypted report to the reports branch"
         type: boolean
         default: false
 
@@ -185,14 +189,28 @@ jobs:
           print("Contents are not printed here; open the artifact.")
           PY
 
-      - name: Upload report (artifact)
+      - name: Encrypt report to the owner's public key
+        env:
+          REPORT_PUBKEY: ${{ vars.CPANEL_REPORT_PUBKEY }}
+        run: |
+          # Fail rather than upload plaintext if no public key is configured.
+          [ -n "$REPORT_PUBKEY" ] || { echo "Repo variable CPANEL_REPORT_PUBKEY is not set; report not written"; exit 1; }
+          printf '%s\n' "$REPORT_PUBKEY" > /tmp/report-pub.asc
+          gpg --batch --quiet --import /tmp/report-pub.asc
+          rcpt=$(gpg --batch --with-colons --import-options show-only --import /tmp/report-pub.asc | awk -F: '/^fpr:/ {print $10; exit}')
+          [ -n "$rcpt" ] || { echo "Could not read a key fingerprint from CPANEL_REPORT_PUBKEY"; exit 1; }
+          gpg --batch --yes --trust-model always --recipient "$rcpt" --output cpanel-inventory.txt.gpg --encrypt cpanel-inventory.txt
+          shred -u cpanel-inventory.txt 2>/dev/null || rm -f cpanel-inventory.txt
+          ls -l cpanel-inventory.txt.gpg
+
+      - name: Upload encrypted report (artifact)
         uses: actions/upload-artifact@v4
         with:
           name: cpanel-inventory
-          path: cpanel-inventory.txt
+          path: cpanel-inventory.txt.gpg
           retention-days: 3
 
-      - name: Push report to the reports branch (only if publish_report)
+      - name: Push encrypted report to the reports branch (only if publish_report)
         if: inputs.publish_report
         run: |
           git config user.name "report-bot"; git config user.email "report-bot@users.noreply.github.com"
@@ -203,8 +221,8 @@ jobs:
             git worktree add -q --detach /tmp/rep HEAD
             (cd /tmp/rep && git checkout -q --orphan reports && git rm -rqf . >/dev/null 2>&1 || true)
           fi
-          cp cpanel-inventory.txt /tmp/rep/
+          cp cpanel-inventory.txt.gpg /tmp/rep/
           cd /tmp/rep
-          git add cpanel-inventory.txt
+          git add cpanel-inventory.txt.gpg
           git commit -qm "cpanel inventory ${GITHUB_RUN_ID}"
           git push origin HEAD:reports
