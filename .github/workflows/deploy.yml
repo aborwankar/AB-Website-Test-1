@@ -17,8 +17,11 @@ on:
         description: "Override: true/false (blank = site default)"
         default: ""
       preview:
-        description: "yes = publish to https://preview.<project>.pages.dev (noindex) instead of the live site, to look at a change first"
+        description: "yes = publish to https://preview.<project>.pages.dev (noindex) instead of the live site, to look at a change first; or a name, e.g. before = https://before.<project>.pages.dev"
         default: "no"
+      build_args:
+        description: "Override: the site's BUILD_ARGS (mirror.py options); none = no options (blank = site default)"
+        default: ""
   # Triggered by WordPress when you publish or update content.
   # client_payload.site picks the site; a publish without it fails (no silent fallback).
   repository_dispatch:
@@ -45,6 +48,7 @@ jobs:
           IN_TARGET: ${{ inputs.target }}
           IN_NOINDEX: ${{ inputs.noindex }}
           IN_PREVIEW: ${{ inputs.preview }}
+          IN_BUILD_ARGS: ${{ inputs.build_args }}
         run: |
           # A WordPress publish must name its site (every trigger snippet sends client_payload.site).
           # Without it the export used to fall back to ankurborwankar silently.
@@ -83,7 +87,15 @@ jobs:
           [ -n "$IN_NOINDEX" ] && NOINDEX="$IN_NOINDEX"
           # Preview: links stay on the preview address, search engines stay out, the live site is untouched
           PAGES_BRANCH="main"
-          if [ "$IN_PREVIEW" = "yes" ]; then PAGES_BRANCH="preview"; TARGET_BASE="relative"; NOINDEX="true"; fi
+          case "$IN_PREVIEW" in
+            ""|no) ;;
+            yes) PAGES_BRANCH="preview" ;;
+            *) [[ "$IN_PREVIEW" =~ ^[a-z][a-z0-9-]{1,20}$ && "$IN_PREVIEW" != "main" ]] || { echo "::error::bad preview name: $IN_PREVIEW"; exit 1; }
+               PAGES_BRANCH="$IN_PREVIEW" ;;
+          esac
+          if [ "$PAGES_BRANCH" != "main" ]; then TARGET_BASE="relative"; NOINDEX="true"; fi
+          [ -n "$IN_BUILD_ARGS" ] && BUILD_ARGS="$IN_BUILD_ARGS"
+          [ "$BUILD_ARGS" = "none" ] && BUILD_ARGS=""
           [ "$TARGET_BASE" = "relative" ] && TARGET_BASE=""
           {
             echo "SITE=$SITE"; echo "SOURCE_URL=$SOURCE_URL"; echo "TARGET_BASE=$TARGET_BASE"
@@ -185,5 +197,5 @@ jobs:
     with:
       site: ${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
       path: /
-      copy: ${{ inputs.preview == 'yes' && format('https://preview.{0}.pages.dev', inputs.site) || '' }}
+      copy: ${{ inputs.preview && inputs.preview != 'no' && format('https://{0}.{1}.pages.dev', inputs.preview == 'yes' && 'preview' || inputs.preview, inputs.site) || '' }}
       disclaimer: ${{ contains(fromJSON('["prenupindia","borwankarlaw"]'), inputs.site || github.event.client_payload.site || 'ankurborwankar') && 'yes' || 'no' }}

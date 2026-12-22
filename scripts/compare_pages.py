@@ -39,15 +39,17 @@ SHAPE = """() => [...document.querySelectorAll('body *')].filter(e => !e.closest
   if (!r.width || !r.height || c.visibility === 'hidden') return null;
   return [e.tagName + '.' + String(e.getAttribute('class') || '').split(' ').slice(0, 3).join('.') + (e.children.length ? '' : ' "' + e.textContent.trim().slice(0, 30) + '"'),
           [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round).join(','),
-          [c.fontSize, c.fontWeight, c.fontFamily.split(',')[0], c.color, c.backgroundColor, c.textAlign].join(' ')]; }).filter(Boolean)"""
+          [c.fontSize, c.fontWeight, c.fontFamily.split(',')[0], c.color, c.backgroundColor, c.textAlign].join(' ').replace(/rgba\([^)]*, 0\)/g, 'transparent')]; }).filter(Boolean)"""
 
 
 def look(ctx, url):
     page = ctx.new_page()
     bad = []
-    page.on("console", lambda m: bad.append("console: " + m.text[:160]) if m.type == "error" else None)
+    page.on("console", lambda m: bad.append("console: " + m.text[:160]) if m.type == "error" and "Failed to load resource" not in m.text else None)
     page.on("pageerror", lambda e: bad.append("script error: " + str(e)[:160]))
-    page.on("response", lambda r: bad.append(f"HTTP {r.status} {urllib.parse.urlsplit(r.url).path}") if r.status >= 400 else None)
+    # Only this site's own files: chat and analytics services refuse a preview address anyway
+    page.on("response", lambda r: bad.append(f"HTTP {r.status} {urllib.parse.urlsplit(r.url).path}")
+            if r.status >= 400 and urllib.parse.urlsplit(r.url).netloc in url else None)
     try:
         page.goto(url, wait_until="load", timeout=45000)
         page.add_style_tag(content=STILL)

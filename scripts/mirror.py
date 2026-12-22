@@ -815,15 +815,10 @@ class Exporter:
                     groups, cur = [], []
 
                     def close():
-                        # Inline styles at either end of a group stay in the page
-                        tail = []
-                        while cur and cur[0][0][:6].lower() == "<style":
-                            groups.append(cur.pop(0)[0])
-                        while cur and cur[-1][0][:6].lower() == "<style":
-                            tail.insert(0, cur.pop()[0])
-                        if cur:
+                        if any(t[:5].lower() == "<link" for t, _ in cur):
                             groups.append(list(cur))
-                        groups.extend(tail)
+                        else:                  # only inline styles: they stay in the page
+                            groups.extend(t for t, _ in cur)
                         cur.clear()
 
                     for t in tags:
