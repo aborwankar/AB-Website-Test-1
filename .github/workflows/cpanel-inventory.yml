@@ -72,7 +72,7 @@ jobs:
 
           def uapi(module, func, **params):
               body = get(f"/execute/{module}/{func}", params)
-              res = body.get("result") or {}
+              res = body.get("result") or body  # cPanel UAPI returns status and data at the top level
               if not res.get("status"):
                   raise RuntimeError(
                       f"UAPI {module}/{func} failed: status={res.get('status')} "
@@ -112,8 +112,7 @@ jobs:
               lines.append(s)
 
           # Domains
-          doms = both("DomainInfo/list_domains", lambda: uapi("DomainInfo", "list_domains"),
-                      lambda: api2("DomainInfo", "listdomains"), {})
+          doms = attempt("DomainInfo/list_domains", lambda: uapi("DomainInfo", "list_domains"), {})
           if not isinstance(doms, dict):
               doms = {}
           main = doms.get("main_domain", "")
@@ -140,8 +139,7 @@ jobs:
               forward_map.setdefault(dest, []).append(str(f.get("forward", "")))
 
           # Databases
-          dbs = both("Mysql/list_databases", lambda: uapi("Mysql", "list_databases"),
-                     lambda: api2("Mysql", "listdbs"), []) or []
+          dbs = attempt("Mysql/list_databases", lambda: uapi("Mysql", "list_databases"), []) or []
 
           # Cron (UAPI first, API 2 fallback)
           def cron():
