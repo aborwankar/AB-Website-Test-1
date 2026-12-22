@@ -1,0 +1,210 @@
+name: cPanel inventory
+
+# Read-only: lists mailboxes (size, forwarders), email forwarders, MySQL databases,
+# hosted domains and cron jobs on the shared cPanel account through UAPI (API 2 for cron
+# if UAPI lacks it). Changes nothing on cPanel or DNS.
+#
+# Output: cpanel-inventory.txt, uploaded as a workflow artifact. It is pushed to the
+# "reports" branch only when publish_report is true. This repo is public, so anyone can
+# read the artifact, the run log and that branch: make the repo private before publishing.
+#
+# Needs repo secrets CPANEL_URL (e.g. https://mail.dictummedia.com:2083), CPANEL_USER,
+# CPANEL_API_TOKEN (same names as migrate.yml). The token is only sent in the Authorization
+# header and is never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      publish_report:
+        description: "Push the report to the reports branch (public repo: read the note above first)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CPANEL_URL: ${{ secrets.CPANEL_URL }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets and reach cPanel
+        run: |
+          if [ -z "$CPANEL_URL" ] || [ -z "$CPANEL_USER" ] || [ -z "$CPANEL_API_TOKEN" ]; then
+            echo "cPanel secrets (CPANEL_URL, CPANEL_USER, CPANEL_API_TOKEN) are not set"; exit 1
+          fi
+          code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$CPANEL_URL/" || true)
+          if [ -z "$code" ] || [ "$code" = "000" ]; then
+            echo "cPanel at port 2083 is unreachable from the GitHub runner; stopping. No report written."
+            exit 1
+          fi
+          echo "cPanel answered (HTTP $code)"
+
+      - name: Collect inventory (read-only UAPI calls)
+        run: |
+          python3 -I - <<'PY'
+          import json, os, urllib.parse, urllib.request
+
+          BASE = os.environ["CPANEL_URL"].rstrip("/")
+          TOKEN = os.environ["CPANEL_API_TOKEN"]
+          AUTH = f"cpanel {os.environ['CPANEL_USER']}:{TOKEN}"
+          OUT = "cpanel-inventory.txt"
+          errors = []
+
+          def get(path, params=None):
+              url = f"{BASE}{path}"
+              if params:
+                  url += "?" + urllib.parse.urlencode(params)
+              req = urllib.request.Request(url, headers={"Authorization": AUTH})
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.load(r)
+
+          def uapi(module, func, **params):
+              body = get(f"/execute/{module}/{func}", params)
+              res = body.get("result") or {}
+              if not res.get("status"):
+                  raise RuntimeError(f"UAPI {module}/{func} failed: {res.get('errors')}")
+              return res.get("data")
+
+          def api2(module, func, **params):
+              params.update(cpanel_jsonapi_module=module, cpanel_jsonapi_func=func,
+                            cpanel_jsonapi_apiversion=2)
+              body = get("/json-api/cpanel", params)
+              cr = body.get("cpanelresult") or {}
+              ev = cr.get("event") or {}
+              if not ev.get("result"):
+                  raise RuntimeError(f"API2 {module}/{func} failed: {cr.get('error')}")
+              return cr.get("data") or []
+
+          def attempt(label, fn, default):
+              try:
+                  return fn()
+              except Exception as e:
+                  errors.append(f"{label}: {e}")
+                  return default
+
+          lines = []
+          def add(s=""):
+              lines.append(s)
+
+          # Domains
+          doms = attempt("DomainInfo/list_domains", lambda: uapi("DomainInfo", "list_domains"), {}) or {}
+          main = doms.get("main_domain", "")
+          addons = doms.get("addon_domains", []) or []
+          subs = doms.get("sub_domains", []) or []
+          parked = doms.get("parked_domains", []) or []
+          mail_domains = [d for d in [main] + addons if d]
+
+          # Mailboxes
+          pops = attempt("Email/list_pops_with_disk", lambda: uapi("Email", "list_pops_with_disk"), []) or []
+
+          # Forwarders
+          fwd = attempt("Email/list_forwarders", lambda: uapi("Email", "list_forwarders"), []) or []
+          dfwd = []
+          for d in mail_domains:
+              dfwd += attempt(f"Email/list_domain_forwarders {d}",
+                              lambda d=d: uapi("Email", "list_domain_forwarders", domain=d), []) or []
+
+          forward_map = {}
+          for f in fwd + dfwd:
+              dest = str(f.get("dest", "")).lower()
+              forward_map.setdefault(dest, []).append(str(f.get("forward", "")))
+
+          # Databases
+          dbs = attempt("Mysql/list_databases", lambda: uapi("Mysql", "list_databases"), []) or []
+
+          # Cron (UAPI first, API 2 fallback)
+          def cron():
+              try:
+                  return uapi("Cron", "list_cron")
+              except Exception:
+                  return api2("Cron", "listcron")
+          crons = attempt("Cron/list_cron", cron, []) or []
+
+          add("cPanel inventory (read-only)")
+          add("=" * 60)
+          add("")
+          add("## Domains")
+          add(f"main: {main}")
+          add(f"addon: {', '.join(addons) or '-'}")
+          add(f"subdomains: {', '.join(subs) or '-'}")
+          add(f"parked: {', '.join(parked) or '-'}")
+          add("")
+          add("## Mailboxes, size and forwarding")
+          no_fwd = []
+          for p in sorted(pops, key=lambda x: str(x.get("email", ""))):
+              addr = str(p.get("email", ""))
+              targets = forward_map.get(addr.lower(), [])
+              used = p.get("humandiskused", p.get("diskused", "?"))
+              quota = p.get("humandiskquota", p.get("diskquota", "?"))
+              if targets:
+                  fwd_txt = "forwards to " + ", ".join(t for t in targets if t)
+              else:
+                  fwd_txt = "NO FORWARDER (read directly?)"
+                  no_fwd.append(addr)
+              add(f"{addr:45} {str(used):>12} / {str(quota):<10} {fwd_txt}")
+          add(f"mailboxes: {len(pops)}, without a forwarder: {len(no_fwd)}")
+          add("")
+          add("## Email forwarders (all)")
+          for dest, targets in sorted(forward_map.items()):
+              add(f"{dest} -> {', '.join(t for t in targets if t)}")
+          add("")
+          add("## MySQL databases (map each to its site via wp-config, not done here)")
+          for db in dbs:
+              name = db.get("database", db) if isinstance(db, dict) else db
+              add(f"  {name}")
+          add("")
+          add("## Cron jobs")
+          if not crons:
+              add("  none (or not readable)")
+          for c in crons:
+              if isinstance(c, dict):
+                  sched = " ".join(str(c.get(k, "*")) for k in ("minute", "hour", "day", "month", "weekday"))
+                  add(f"  {sched}  {c.get('command', c.get('cmd', ''))}")
+              else:
+                  add(f"  {c}")
+          if errors:
+              add("")
+              add("## Errors")
+              for e in errors:
+                  add(f"  {e}")
+
+          text = "\n".join(lines) + "\n"
+          # Never write the token anywhere
+          if TOKEN and TOKEN in text:
+              text = text.replace(TOKEN, "[redacted]")
+          with open(OUT, "w") as fh:
+              fh.write(text)
+          print(f"Wrote {OUT}: {len(pops)} mailboxes, {len(no_fwd)} without forwarder, "
+                f"{len(dbs)} databases, {len(crons)} cron jobs, {len(errors)} errors.")
+          print("Contents are not printed here; open the artifact.")
+          PY
+
+      - name: Upload report (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-inventory
+          path: cpanel-inventory.txt
+          retention-days: 3
+
+      - name: Push report to the reports branch (only if publish_report)
+        if: inputs.publish_report
+        run: |
+          git config user.name "report-bot"; git config user.email "report-bot@users.noreply.github.com"
+          git fetch -q origin 'refs/heads/reports:refs/remotes/origin/reports' 2>/dev/null || true
+          if git rev-parse -q --verify refs/remotes/origin/reports >/dev/null; then
+            git worktree add -q --detach /tmp/rep refs/remotes/origin/reports
+          else
+            git worktree add -q --detach /tmp/rep HEAD
+            (cd /tmp/rep && git checkout -q --orphan reports && git rm -rqf . >/dev/null 2>&1 || true)
+          fi
+          cp cpanel-inventory.txt /tmp/rep/
+          cd /tmp/rep
+          git add cpanel-inventory.txt
+          git commit -qm "cpanel inventory ${GITHUB_RUN_ID}"
+          git push origin HEAD:reports
