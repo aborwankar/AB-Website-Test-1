@@ -623,7 +623,7 @@ class Exporter:
         if dropped:
             log(f"Removed {dropped} broken srcset entries from {fixed_files} pages")
 
-    NF_CONT_RE = re.compile(r'(<div id="nf-form-([\w-]+)-cont"[^>]*>)<div class="nf-loading-spinner"></div></div>')
+    NF_CONT_RE = re.compile(r'(<div id="nf-form-([\w-]+)-cont"[^>]*>)\s*<div class="nf-loading-spinner">\s*</div>\s*</div>')
     NF_ANY_CONT_RE = re.compile(r'id="nf-form-([\w-]+)-cont"')
     NF_SIGNS = re.compile(rb"Backbone\.VERSION|Marionette|nfRadio|Backbone\.Radio")
     OTHER_PLUGIN_SIGNS = re.compile(rb"eael|elementorFrontend|EAEL|uc_|unlimited", re.I)
@@ -662,7 +662,15 @@ class Exporter:
             ids = set(self.NF_ANY_CONT_RE.findall(html))
             if not ids or not ids <= frozen.keys():
                 continue
-            html = self.NF_CONT_RE.sub(lambda m: m.group(1) + frozen[m.group(2)] + "</div>", html)
+            filled = set()
+
+            def fill(m):
+                filled.add(m.group(2))
+                return m.group(1) + frozen[m.group(2)] + "</div>"
+            html = self.NF_CONT_RE.sub(fill, html)
+            if filled != ids:   # never drop Ninja Forms' scripts from a page whose form was not replaced
+                log(f"WARNING: Ninja Forms: could not replace form {sorted(ids - filled)} in {os.path.relpath(dest, self.out)}; page left as it is")
+                continue
             html = self.SCRIPT_SRC_RE.sub(
                 lambda m: "" if posixpath.basename(urllib.parse.urlsplit(m.group(1)).path) in nf_only else m.group(0), html)
             with open(dest, "w", encoding="utf-8") as f:
