@@ -16,6 +16,9 @@ on:
       noindex:
         description: "Override: true/false (blank = site default)"
         default: ""
+      preview:
+        description: "yes = publish to https://preview.<project>.pages.dev (noindex) instead of the live site, to look at a change first"
+        default: "no"
   # Triggered by WordPress when you publish or update content.
   # client_payload.site picks the site; a publish without it fails (no silent fallback).
   repository_dispatch:
@@ -41,6 +44,7 @@ jobs:
           IN_SOURCE: ${{ inputs.source }}
           IN_TARGET: ${{ inputs.target }}
           IN_NOINDEX: ${{ inputs.noindex }}
+          IN_PREVIEW: ${{ inputs.preview }}
         run: |
           # A WordPress publish must name its site (every trigger snippet sends client_payload.site).
           # Without it the export used to fall back to ankurborwankar silently.
@@ -55,13 +59,15 @@ jobs:
               PAGES_PROJECT="${{ vars.PAGES_PROJECT || 'ankurborwankar' }}"
               NOINDEX="${{ vars.NOINDEX || 'false' }}"
               SITE_DIR="scripts"
+              # merge neighbouring stylesheet links (fewer render-blocking requests)
+              BUILD_ARGS="--merge-css"
               REPLACES="" ;;
             *)
               # Newer sites: settings in sites/<site>/site.env (made by migrate.yml), no case here
               f="sites/$SITE/site.env"
               [[ "$SITE" =~ ^[a-z0-9-]+$ && -f "$f" ]] || { echo "Unknown site: $SITE"; exit 1; }
               get() { sed -n "s/^$1=//p" "$f" | head -1; }
-              D=$(get DOMAIN); PAGES_PROJECT=$(get PAGES_PROJECT); SITE_DIR="sites/$SITE"; REPLACES=$(get EXTRA_REPLACES)
+              D=$(get DOMAIN); PAGES_PROJECT=$(get PAGES_PROJECT); SITE_DIR="sites/$SITE"; REPLACES=$(get EXTRA_REPLACES); BUILD_ARGS=$(get BUILD_ARGS)
               if [ "$(get LIVE)" = "true" ]; then
                 SOURCE_URL="https://wp.$D"; TARGET_BASE="https://$D"; NOINDEX="false"
                 # HOST_REPLACES=false (dictummedia): only EXTRA_REPLACES, no standard wp.<domain> pairs
@@ -75,13 +81,16 @@ jobs:
           [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"
           [ -n "$IN_TARGET" ] && TARGET_BASE="$IN_TARGET"
           [ -n "$IN_NOINDEX" ] && NOINDEX="$IN_NOINDEX"
+          # Preview: links stay on the preview address, search engines stay out, the live site is untouched
+          PAGES_BRANCH="main"
+          if [ "$IN_PREVIEW" = "yes" ]; then PAGES_BRANCH="preview"; TARGET_BASE="relative"; NOINDEX="true"; fi
           [ "$TARGET_BASE" = "relative" ] && TARGET_BASE=""
           {
             echo "SITE=$SITE"; echo "SOURCE_URL=$SOURCE_URL"; echo "TARGET_BASE=$TARGET_BASE"
             echo "PAGES_PROJECT=$PAGES_PROJECT"; echo "NOINDEX=$NOINDEX"; echo "SITE_DIR=$SITE_DIR"
-            echo "REPLACES=$REPLACES"
+            echo "REPLACES=$REPLACES"; echo "BUILD_ARGS=$BUILD_ARGS"; echo "PAGES_BRANCH=$PAGES_BRANCH"
           } >> "$GITHUB_ENV"
-          echo "Site $SITE: $SOURCE_URL -> '${TARGET_BASE:-root-relative}' on Pages project $PAGES_PROJECT (noindex=$NOINDEX)"
+          echo "Site $SITE: $SOURCE_URL -> '${TARGET_BASE:-root-relative}' on Pages project $PAGES_PROJECT, branch $PAGES_BRANCH (noindex=$NOINDEX)"
 
       - uses: actions/setup-python@v5
         with:
@@ -95,11 +104,9 @@ jobs:
           args=()
           IFS='|' read -ra pairs <<< "$REPLACES"
           for r in "${pairs[@]}"; do [ -n "$r" ] && args+=(--replace "$r"); done
-          # ankurborwankar: merge neighbouring stylesheet links (fewer render-blocking requests)
-          [ "$SITE" = "ankurborwankar" ] && args+=(--merge-css --early-hints)
-          [ "$SITE" = "prenupindia" ] && args+=(--early-hints)
-          [ "$SITE" = "borwankarlaw" ] && args+=(--early-hints)
-          [ "$SITE" = "dictummedia" ] && args+=(--early-hints)
+          # Per-site stylesheet and script handling (BUILD_ARGS in sites/<site>/site.env)
+          read -ra build <<< "$BUILD_ARGS"
+          args+=("${build[@]}" --early-hints)
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
 
@@ -146,7 +153,7 @@ jobs:
             if [ -f "$SITE_DIR/_routes.json" ]; then cp "$SITE_DIR/_routes.json" site/_routes.json; fi
             echo "Pages Functions from $SITE_DIR/functions:"; find functions -type f
           fi
-          deploy() { npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true; }
+          deploy() { npx --yes wrangler@4 pages deploy site --project-name="$PAGES_PROJECT" --branch="$PAGES_BRANCH" --commit-dirty=true; }
           # The Pages project already exists for every live site; create it only when the first upload fails
           # (a new site's first export), then upload again.
           if ! deploy; then
@@ -158,7 +165,8 @@ jobs:
       - name: Check the admin-ajax stub answers (sites with Pages Functions only)
         run: |
           if [ ! -f "$SITE_DIR/functions/wp-admin/[file].js" ]; then echo "No admin-ajax stub for $SITE; nothing to check"; exit 0; fi
-          url="https://$PAGES_PROJECT.pages.dev/wp-admin/admin-ajax.php"
+          host="$PAGES_PROJECT.pages.dev"; [ "$PAGES_BRANCH" = "main" ] || host="$PAGES_BRANCH.$host"
+          url="https://$host/wp-admin/admin-ajax.php"
           for i in 1 2 3 4 5 6; do
             body=$(curl -sS -m 20 -X POST -d action=eael_get_token -w ' HTTP%{http_code}' "$url" || true)
             echo "try $i: $body"
@@ -177,4 +185,5 @@ jobs:
     with:
       site: ${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
       path: /
+      copy: ${{ inputs.preview == 'yes' && format('https://preview.{0}.pages.dev', inputs.site) || '' }}
       disclaimer: ${{ contains(fromJSON('["prenupindia","borwankarlaw"]'), inputs.site || github.event.client_payload.site || 'ankurborwankar') && 'yes' || 'no' }}
