@@ -112,6 +112,7 @@ jobs:
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          TM_PAGE_PASSWORD: ${{ secrets.TM_PAGE_PASSWORD }}
         run: |
           args=()
           IFS='|' read -ra pairs <<< "$REPLACES"
