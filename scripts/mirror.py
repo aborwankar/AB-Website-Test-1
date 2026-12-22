@@ -219,7 +219,8 @@ class Exporter:
         self.merge_inline_css = merge_inline_css
         self.defer_js = defer_js           # "", "external" or "all" (see defer_scripts)
         self.drop_emoji = drop_emoji
-        self.page_query = page_query.lstrip("?&")
+        # QUERY@MARK: used only while the home page's HTML contains MARK (see run)
+        self.page_query, _, self.page_query_mark = page_query.lstrip("?&").partition("@")
         self.early_hints = early_hints
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
@@ -520,6 +521,14 @@ class Exporter:
 
     def run(self):
         os.makedirs(self.out, exist_ok=True)
+        if self.page_query and self.page_query_mark:
+            # Ask for plain pages only while the plugin is there: with a query in the address WordPress
+            # no longer marks a custom menu link to the page being viewed as the current one.
+            _, _, body, _ = self.fetch(self.source + "/")
+            if self.page_query_mark.encode().lower() in body.lower():
+                log(f"'{self.page_query_mark}' found on the home page: fetching pages with ?{self.page_query}")
+            else:
+                self.page_query = ""
         seeds = ["/", "/robots.txt", "/sitemap_index.xml", "/sitemap.xml", "/favicon.ico"] + self.extra_urls
         frontier = []
         for s in seeds:
@@ -1035,7 +1044,8 @@ def main():
                     help="Defer scripts: 'external' = script files only, 'all' = inline scripts too, in the same order")
     ap.add_argument("--drop-emoji", action="store_true", help="Remove WordPress's emoji fallback script and styles")
     ap.add_argument("--page-query", default="",
-                    help="Query added when fetching pages, e.g. LSCWP_CTRL=before_optm so an active caching plugin leaves them alone")
+                    help="QUERY or QUERY@MARK: added when fetching pages (only while the home page contains MARK), "
+                         "e.g. LSCWP_CTRL=before_optm@litespeed so an active caching plugin leaves them alone")
     ap.add_argument("--early-hints", action="store_true",
                     help="Send the home page's hero preloads and merged CSS as Link headers (Cloudflare Early Hints)")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
