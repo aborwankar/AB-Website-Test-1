@@ -114,7 +114,7 @@ Goal: move WordPress and domain mail off the paid cPanel host onto Oracle Cloud 
 | Phase | What | Status |
 |---|---|---|
 | 1 | Inventory (read-only cPanel UAPI workflow `cpanel-inventory.yml`, encrypted report) | Done 22 Dec 2026 |
-| 2 | Oracle VM and server setup | Next; needs Ankur's Oracle account |
+| 2 | Oracle VM and server setup (`server/oracle/`, workflow `oracle-server.yml`) | Scripts ready; waiting for the VM and first run |
 | 3 | WordPress restore and wp. switch | Not started |
 | 4 | Mail switch | Not started; must finish before January 2027 |
 | 5 | bobokart.com and dictumnews.com as static pages | Not started |

@@ -40,5 +40,5 @@ Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`. History: `sites
 
 ## Oracle move (status 22 Dec 2026)
 - Phase 1 inventory done. This domain has 2 mailboxes on the shared cPanel account; all forward off-server.
-- Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server not yet created (Phase 2).
+- Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server setup is in `server/oracle/`; VM not yet created (Phase 2).
 - Database for this site is not yet mapped; that happens during the Phase 3 restore.
