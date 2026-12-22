@@ -279,10 +279,16 @@ class Exporter:
 
     def fetch(self, url, timeout=TIMEOUT, retries=RETRIES):
         last = None
+        headers = {"User-Agent": USER_AGENT}
+        # Cloudflare Access service token, sent only for the gated tracker path on the WordPress host
+        cid, csecret = os.environ.get("CF_ACCESS_CLIENT_ID", ""), os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
+        if cid and csecret and urllib.parse.urlsplit(url).path.startswith("/tm-tracker-38a0b29"):
+            headers["CF-Access-Client-Id"] = cid
+            headers["CF-Access-Client-Secret"] = csecret
         for attempt in range(retries + 1):
             # Non-ASCII characters (e.g. an en dash in an upload's file name) must be percent-encoded
             req = urllib.request.Request(urllib.parse.quote(url, safe=":/?&=%#@+,;~!$'()*[]"),
-                                         headers={"User-Agent": USER_AGENT})
+                                         headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as r:
                     return r.status, r.headers.get("Content-Type", ""), r.read(), r.geturl()
