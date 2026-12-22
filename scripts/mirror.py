@@ -173,10 +173,54 @@ def fix_elementor_markup(html):
         html = re.sub(r"(</body>)", ARIA_FIX_JS.replace("\\", "\\\\") + r"\1", html, count=1, flags=re.I)
     return html
 
+SCRIPT_BLOCK_RE = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.I | re.S)
+EMOJI_STYLE_RE = re.compile(r"<style\b[^>]*\bid=[\"']wp-emoji-styles-inline-css[\"'][^>]*>.*?</style>\s*", re.I | re.S)
+
+
+def drop_emoji_scripts(html):
+    """WordPress's emoji fallback for old browsers (what the caching plugins' "remove emoji" did)."""
+    html = EMOJI_STYLE_RE.sub("", html)
+    return SCRIPT_BLOCK_RE.sub(
+        lambda m: "" if re.search(r"wpemojiSettings|wp-emoji-settings|wp-emoji-loader", m.group(0)) else m.group(0), html)
+
+
+def defer_script_tags(html, mode):
+    """Let the page draw before its scripts run, keeping the order they run in.
+    mode "external": add defer to script files (as WP-Optimize did on dictummedia).
+    mode "all": also turn inline scripts into deferred data: addresses (as LiteSpeed Cache did on
+    prenupindia), so an inline script that needs jQuery still runs after it.
+    Left alone: modules, JSON and other data blocks, scripts already async or deferred, and any
+    script marked data-no-defer, data-no-optimize or data-cfasync="false"."""
+    def fix(m):
+        if m.group(1) is None:             # a comment: leave it, scripts inside it included
+            return m.group(0)
+        attrs, body = m.group(1), m.group(2)
+        names = re.sub(r"""=\s*("[^"]*"|'[^']*'|[^\s"']+)""", " ", attrs).lower().split()
+        if (set(names) & {"async", "defer", "nomodule", "data-no-defer", "data-no-optimize"}
+                or re.search(r"""\bdata-cfasync=["']?false""", attrs, re.I)):
+            return m.group(0)
+        t = re.search(r"""\btype=["']?([^"'\s>]*)""", attrs, re.I)
+        if t and t.group(1).lower() not in ("", "text/javascript", "application/javascript"):
+            return m.group(0)
+        if re.search(r"\bsrc\s*=", attrs, re.I):
+            return f"<script{attrs} defer>{body}</script>"
+        if mode != "all" or not body.strip() or "document.write" in body or "document.currentScript" in body:
+            return m.group(0)
+        data = base64.b64encode(body.encode("utf-8")).decode("ascii")
+        return f'<script{attrs} src="data:text/javascript;base64,{data}" defer></script>'
+    return re.sub(r"<!--.*?-->|" + SCRIPT_BLOCK_RE.pattern, fix, html, flags=re.I | re.S)
+
+
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
-                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False, early_hints=False):
+                 plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False, early_hints=False,
+                 merge_inline_css=False, defer_js="", drop_emoji=False, page_query=""):
         self.merge_css = merge_css
+        self.merge_inline_css = merge_inline_css
+        self.defer_js = defer_js           # "", "external" or "all" (see defer_scripts)
+        self.drop_emoji = drop_emoji
+        # QUERY@MARK: used only while the home page's HTML contains MARK (see run)
+        self.page_query, _, self.page_query_mark = page_query.lstrip("?&").partition("@")
         self.early_hints = early_hints
         src = source.rstrip("/")
         p = urllib.parse.urlsplit(src)
@@ -300,6 +344,22 @@ class Exporter:
                 time.sleep(1.5 * (attempt + 1))
         return 0, "", b"", f"{url} ({last})"
 
+    def fetch_page(self, url):
+        """fetch(), adding --page-query to page addresses (never to files). The query is taken
+        back off the final address, so redirects are recorded as if it had not been there."""
+        if not self.page_query or posixpath.splitext(urllib.parse.urlsplit(url).path)[1].lower() in ASSET_EXT:
+            return self.fetch(url)
+        status, ctype, body, final = self.fetch(url + ("&" if "?" in url else "?") + self.page_query)
+        return status, ctype, body, self.strip_page_query(final)
+
+    def strip_page_query(self, text):
+        """Remove --page-query from addresses WordPress printed back into the page."""
+        if not self.page_query or self.page_query not in text:
+            return text
+        q = re.escape(self.page_query)
+        text = re.sub(r"\?" + q + r"&(?:amp;|#0?38;)?", "?", text)
+        return re.sub(r"(?:\?|&(?:amp;|#0?38;)?)" + q, "", text)
+
     # ---------- link extraction ----------
 
     def extract(self, text, base, kind):
@@ -381,7 +441,7 @@ class Exporter:
     # ---------- processing one URL ----------
 
     def process(self, url):
-        status, ctype, body, final = self.fetch(url)
+        status, ctype, body, final = self.fetch_page(url)
         if status == 0:
             return url, [], f"network error: {final}"
         if status >= 400:
@@ -425,6 +485,10 @@ class Exporter:
         links = []
         if kind != "binary":
             text = body.decode("utf-8", errors="replace")
+            if kind == "html":
+                text = self.strip_page_query(text)
+                if self.drop_emoji:
+                    text = drop_emoji_scripts(text)
             for old, new in self.replaces:
                 text = text.replace(old, new)
             links = self.extract(text, url, kind)
@@ -457,6 +521,14 @@ class Exporter:
 
     def run(self):
         os.makedirs(self.out, exist_ok=True)
+        if self.page_query and self.page_query_mark:
+            # Ask for plain pages only while the plugin is there: with a query in the address WordPress
+            # no longer marks a custom menu link to the page being viewed as the current one.
+            _, _, body, _ = self.fetch(self.source + "/")
+            if self.page_query_mark.encode().lower() in body.lower():
+                log(f"'{self.page_query_mark}' found on the home page: fetching pages with ?{self.page_query}")
+            else:
+                self.page_query = ""
         seeds = ["/", "/robots.txt", "/sitemap_index.xml", "/sitemap.xml", "/favicon.ico"] + self.extra_urls
         frontier = []
         for s in seeds:
@@ -516,6 +588,8 @@ class Exporter:
         if self.merge_css:
             self.merge_blocking_css()
         self.write_404()
+        if self.defer_js:
+            self.defer_scripts()
         self.write_extras()
         self.report()
 
@@ -558,7 +632,7 @@ class Exporter:
         if dropped:
             log(f"Removed {dropped} broken srcset entries from {fixed_files} pages")
 
-    NF_CONT_RE = re.compile(r'(<div id="nf-form-([\w-]+)-cont"[^>]*>)<div class="nf-loading-spinner"></div></div>')
+    NF_CONT_RE = re.compile(r'(<div id="nf-form-([\w-]+)-cont"[^>]*>)\s*<div class="nf-loading-spinner">\s*</div>\s*</div>')
     NF_ANY_CONT_RE = re.compile(r'id="nf-form-([\w-]+)-cont"')
     NF_SIGNS = re.compile(rb"Backbone\.VERSION|Marionette|nfRadio|Backbone\.Radio")
     OTHER_PLUGIN_SIGNS = re.compile(rb"eael|elementorFrontend|EAEL|uc_|unlimited", re.I)
@@ -597,7 +671,15 @@ class Exporter:
             ids = set(self.NF_ANY_CONT_RE.findall(html))
             if not ids or not ids <= frozen.keys():
                 continue
-            html = self.NF_CONT_RE.sub(lambda m: m.group(1) + frozen[m.group(2)] + "</div>", html)
+            filled = set()
+
+            def fill(m):
+                filled.add(m.group(2))
+                return m.group(1) + frozen[m.group(2)] + "</div>"
+            html = self.NF_CONT_RE.sub(fill, html)
+            if filled != ids:   # never drop Ninja Forms' scripts from a page whose form was not replaced
+                log(f"WARNING: Ninja Forms: could not replace form {sorted(ids - filled)} in {os.path.relpath(dest, self.out)}; page left as it is")
+                continue
             html = self.SCRIPT_SRC_RE.sub(
                 lambda m: "" if posixpath.basename(urllib.parse.urlsplit(m.group(1)).path) in nf_only else m.group(0), html)
             with open(dest, "w", encoding="utf-8") as f:
@@ -664,6 +746,19 @@ class Exporter:
 
     LINK_RUN_RE = re.compile(r"(?:<link\b[^>]*>[ \t\r\n]*)+", re.I)
     LINK_TAG_ONE_RE = re.compile(r"<link\b[^>]*>", re.I)
+    # The same, but a run may also hold inline <style> blocks (--merge-inline-css)
+    CSS_RUN_RE = re.compile(r"(?:(?:<link\b[^>]*>|<style\b[^>]*>[^<]*</style>)[ \t\r\n]*)+", re.I)
+    CSS_TAG_ONE_RE = re.compile(r"<link\b[^>]*>|<style\b[^>]*>[^<]*</style>", re.I)
+    FONT_FACE_RE = re.compile(r"@font-face\s*\{([^}]*)\}", re.I)
+
+    def _inline_css_for_merge(self, tag):
+        """CSS of a plain inline <style> block that can move into the merged file, else None."""
+        m = re.match(r"<style\b([^>]*)>([^<]*)</style>", tag, re.I)
+        if not m or re.search(r"\s(?:media|data-no-merge|nonce)\b", m.group(1), re.I) or CSS_IMPORT_RE.search(m.group(2)):
+            return None
+        if any(not re.match(r"(?:[a-z][a-z0-9+.-]*:|/|#)", u.strip(), re.I) for _, u in CSS_URL_RE.findall(m.group(2))):
+            return None                    # an address relative to the page would break in the merged file
+        return m.group(2)
 
     def _css_file_for(self, tag):
         """Local file and root path for a plain, always-applied stylesheet link, else None."""
@@ -709,6 +804,8 @@ class Exporter:
         """Merge each run of neighbouring plain stylesheet links in <head> into one file (same order,
         so the cascade is unchanged). Fewer render-blocking requests; design stays identical."""
         out_dir = os.path.join(self.out, "assets-css")
+        run_re, one_re = ((self.CSS_RUN_RE, self.CSS_TAG_ONE_RE) if self.merge_inline_css
+                          else (self.LINK_RUN_RE, self.LINK_TAG_ONE_RE))
         before = after = pages = 0
         for root, _, files in os.walk(self.out):
             for name in files:
@@ -723,20 +820,28 @@ class Exporter:
                 n = [0]
 
                 def do_run(m):
-                    tags = self.LINK_TAG_ONE_RE.findall(m.group(0))
+                    tags = one_re.findall(m.group(0))
                     groups, cur = [], []
+
+                    def close():
+                        if any(t[:5].lower() == "<link" for t, _ in cur):
+                            groups.append(list(cur))
+                        else:                  # only inline styles: they stay in the page
+                            groups.extend(t for t, _ in cur)
+                        cur.clear()
+
                     for t in tags:
-                        f = self._css_file_for(t)
-                        css = self._css_for_merge(*f) if f else None
+                        if t[:6].lower() == "<style":
+                            css = self._inline_css_for_merge(t)
+                        else:
+                            f = self._css_file_for(t)
+                            css = self._css_for_merge(*f) if f else None
                         if css is None:
-                            if cur:
-                                groups.append(cur)
+                            close()
                             groups.append(t)
-                            cur = []
                         else:
                             cur.append((t, css))
-                    if cur:
-                        groups.append(cur)
+                    close()
                     res = []
                     for g in groups:
                         if isinstance(g, str):
@@ -745,6 +850,11 @@ class Exporter:
                             res.append(g[0][0])
                         else:
                             body = "\n".join(c for _, c in g)
+                            if self.merge_inline_css:
+                                # Show text in a fallback font while fonts load (LiteSpeed's font-display setting)
+                                body = self.FONT_FACE_RE.sub(
+                                    lambda f: f.group(0) if "font-display" in f.group(1).lower()
+                                    else "@font-face{font-display:swap;" + f.group(1) + "}", body)
                             h = __import__("hashlib").sha1(body.encode("utf-8")).hexdigest()[:12]
                             os.makedirs(out_dir, exist_ok=True)
                             with open(os.path.join(out_dir, h + ".css"), "w", encoding="utf-8") as f:
@@ -753,7 +863,7 @@ class Exporter:
                             res.append(f"<link rel='stylesheet' id='merged-css-{h}' href='{self.target}/assets-css/{h}.css' media='all' />")
                     return "\n".join(res) + "\n"
 
-                new_head = self.LINK_RUN_RE.sub(do_run, head)
+                new_head = run_re.sub(do_run, head)
                 if new_head != head:
                     pages += 1
                     before += n[0]
@@ -762,11 +872,29 @@ class Exporter:
                         f.write(new_head + rest)
         log(f"Merged CSS: {pages} pages, {before} stylesheet links combined into {after} files")
 
+    def defer_scripts(self):
+        pages = 0
+        for root, _, files in os.walk(self.out):
+            for name in files:
+                if not name.endswith(".html"):
+                    continue
+                fp = os.path.join(root, name)
+                with open(fp, encoding="utf-8", errors="replace") as f:
+                    html = f.read()
+                new = defer_script_tags(html, self.defer_js)
+                if new != html:
+                    pages += 1
+                    with open(fp, "w", encoding="utf-8") as f:
+                        f.write(new)
+        log(f"Deferred scripts ({self.defer_js}): {pages} pages")
+
     def write_404(self):
         url = self.source + "/__static-export-404-check__/"
-        status, _, body, _ = self.fetch(url)
+        status, _, body, _ = self.fetch_page(url)
         if status == 404 and body:
-            raw = body.decode("utf-8", errors="replace")
+            raw = self.strip_page_query(body.decode("utf-8", errors="replace"))
+            if self.drop_emoji:
+                raw = drop_emoji_scripts(raw)
             # The 404 page can use files no other page does (e.g. its own combined CSS):
             # fetch them, and what they link to, two levels deep.
             todo = self.extract(raw, url, "html")
@@ -910,6 +1038,14 @@ def main():
                     help="Fix text before crawling, e.g. an old host left in the content (repeatable)")
     ap.add_argument("--merge-css", action="store_true",
                     help="Merge neighbouring stylesheet links in <head> into one hashed file per run (fewer render-blocking requests)")
+    ap.add_argument("--merge-inline-css", action="store_true",
+                    help="With --merge-css: also take in the inline <style> blocks between those links, and add font-display: swap")
+    ap.add_argument("--defer-js", choices=["external", "all"], default="",
+                    help="Defer scripts: 'external' = script files only, 'all' = inline scripts too, in the same order")
+    ap.add_argument("--drop-emoji", action="store_true", help="Remove WordPress's emoji fallback script and styles")
+    ap.add_argument("--page-query", default="",
+                    help="QUERY or QUERY@MARK: added when fetching pages (only while the home page contains MARK), "
+                         "e.g. LSCWP_CTRL=before_optm@litespeed so an active caching plugin leaves them alone")
     ap.add_argument("--early-hints", action="store_true",
                     help="Send the home page's hero preloads and merged CSS as Link headers (Cloudflare Early Hints)")
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
@@ -932,7 +1068,8 @@ def main():
             replaces.append((old, new))
 
     Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
-             a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css, a.early_hints).run()
+             a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css, a.early_hints,
+             a.merge_inline_css, a.defer_js, a.drop_emoji, a.page_query).run()
 
 
 if __name__ == "__main__":

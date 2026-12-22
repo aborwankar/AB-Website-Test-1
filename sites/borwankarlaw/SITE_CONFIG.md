@@ -22,7 +22,7 @@ Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 ## Status (18 Dec 2026)
 - `/`, `/book/`, `/sitemap_index.xml` 200; unknown path 404.
 - Home HTML already has: hero image preload (mobile + desktop), inline SVG icons, disclaimer popup, `static-export` meta.
-- Home has no forms. Stylesheets are LiteSpeed combined files, not merged or async.
+- Home has no forms. Stylesheets are merged by the build (`BUILD_ARGS` in `site.env`, 22 Dec 2026), so LiteSpeed Cache can be off.
 - 404 double header fixed (ElementsKit Lite Header Footer module off). See project memory.
 - Known gap: no Search Console service account yet (`GSC_SERVICE_ACCOUNT_JSON`).
 

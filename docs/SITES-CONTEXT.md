@@ -33,11 +33,19 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
 4. Manual run (GraphQL is blocked for the AI sandbox; use REST):
    `gh api -X POST repos/aborwankar/AB-Website-Test-1/actions/workflows/deploy.yml/dispatches -f ref=main -f 'inputs[site]=dictummedia'`
 
+5. Try a change first: run `deploy.yml` from the change's branch with `preview=yes`. It publishes to
+   `https://preview.<project>.pages.dev` (noindex) and leaves the live site alone. Then run `check.yml` with
+   `all_pages=yes`, `live=https://<domain>` and `copy=` that address to compare every page. Leave a few minutes
+   between builds: after about six in ten minutes the server's firewall answers with a "One moment, please" page
+   (the build then stops and the live site stays as it is).
+
 ## Repo map
 
 - `scripts/mirror.py` – exporter. Options: `--site-dir`, `--replace OLD=NEW`, `--min-files`,
   `--merge-css` (merges each run of neighbouring `<link rel=stylesheet>` tags in `<head>` into one hashed
-  file in `/assets-css/`, same order so the design is unchanged; on for ankurborwankar only, set in `deploy.yml`)
+  file in `/assets-css/`, same order so the design is unchanged), `--merge-inline-css` (inline styles too), `--defer-js`,
+  `--drop-emoji`, `--page-query`. Each site's choice is `BUILD_ARGS` in `sites/<site>/site.env` (ankurborwankar's is in
+  `deploy.yml`). This replaces the caching plugins (LiteSpeed Cache, WP-Optimize): turn a part off by removing its option.
   (refuses to deploy a crawl smaller than 100 files, e.g. a firewall challenge page).
 - `scripts/` – ankurborwankar's redirects.txt / robots.txt / extra-urls.txt; `sites/dictummedia/` – dictummedia's.
 - Workflows: `deploy.yml` (export+deploy, `site` input; dictummedia defaults written in the YAML
