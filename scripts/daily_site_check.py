@@ -12,6 +12,7 @@ status.json is public: it holds dates, pass or fail, speed scores and short faul
 import concurrent.futures
 import datetime
 import json
+import multiprocessing
 import os
 import re
 import socket
@@ -134,11 +135,16 @@ SCROLL_JS = """async () => {
 LOOK_JS = """() => {
   const seen = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  const any = q => [...document.querySelectorAll(q)].some(seen), d = document.documentElement;
+  const d = document.documentElement, of = e => getComputedStyle(e).overflowX, stop = ['hidden', 'clip'];
+  // Can a visitor really move the page sideways? Not when the page cuts off what sticks out.
+  const cut = stop.includes(of(d)) || (of(d) === 'visible' && stop.includes(of(document.body)));
+  // Headers here are often fixed or absolute, so their own box has no height: look for what they hold
+  const links = [...document.querySelectorAll('a')].filter(seen).map(e => e.getBoundingClientRect());
   return {
-    wide: d.scrollWidth - d.clientWidth,
+    wide: cut ? 0 : d.scrollWidth - d.clientWidth,
     broken: [...document.images].filter(i => i.complete && i.currentSrc && !i.naturalWidth && seen(i)).map(i => i.currentSrc),
-    heading: any('h1, h2'), header: any('header, #masthead'), footer: any('footer, #colophon'),
+    heading: [...document.querySelectorAll('h1, h2')].some(seen),
+    header: links.some(r => r.top < 160), footer: links.some(r => r.bottom > d.scrollHeight - 700),
     unstyled: document.styleSheets.length === 0,
   };
 }"""
@@ -170,7 +176,11 @@ def look_at_pages(browser, engine, device, base, pages, bad):
                     if r.status >= 400 and urllib.parse.urlsplit(r.url).hostname == host
                     and not path_of(r.url).startswith("/cdn-cgi/") else None)
             try:
-                page.goto(url, wait_until="load", timeout=45000)
+                page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                try:                                  # a slow video or advert from elsewhere is not the site's fault
+                    page.wait_for_load_state("load", timeout=15000)
+                except Exception:
+                    pass
                 page.evaluate(SCROLL_JS)
                 page.wait_for_timeout(500)
                 r = page.evaluate(LOOK_JS)
@@ -190,6 +200,21 @@ def look_at_pages(browser, engine, device, base, pages, bad):
         for p in problems:
             bad(f"{where}: {p}")
     ctx.close()
+
+
+def device_pass(job):
+    """One engine at one width, in a process of its own, so the four passes run side by side."""
+    engine, device, base, pages = job
+    found = []
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser = (p.webkit if engine == "Safari" else p.chromium).launch()
+            look_at_pages(browser, engine, device, base, pages, found.append)
+            browser.close()
+    except Exception as e:
+        found.append(f"{device}, {engine}: the check stopped: {str(e).splitlines()[0][:80]}")
+    return found
 
 
 def check_disclaimer(browser, base, bad):
@@ -299,11 +324,15 @@ def check(site, out):
     step("pages and links", check_http, base, pages, bad)
     step("caching", check_caching, base, bad)
     step("certificate", check_certificate, f"{site}.com", bad)
+    print("pages on phone, tablet and desktop", flush=True)
+    jobs = [("Chrome", d, base, pages) for d in WIDTHS] + [("Safari", "phone", base, pages)]
+    with multiprocessing.get_context("spawn").Pool(len(jobs)) as pool:
+        for found in pool.imap(device_pass, jobs):
+            for f in found:
+                bad(f)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         chromium = p.chromium.launch()
-        for device in WIDTHS:
-            step(f"{device}, Chrome", look_at_pages, chromium, "Chrome", device, base, pages, bad)
         ctx = step("disclaimer", check_disclaimer, chromium, base, bad) if SITES[site]["disclaimer"] else None
         ctx = ctx or chromium.new_context()
         for device in ("phone", "desktop"):
@@ -311,9 +340,6 @@ def check(site, out):
         for path in SITES[site]["forms"]:
             step(f"form {path}", check_form, ctx, base + path, bad)
         chromium.close()
-        webkit = p.webkit.launch()
-        step("phone, Safari", look_at_pages, webkit, "Safari", "phone", base, pages, bad)
-        webkit.close()
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     json.dump({"site": site, "pages": len(pages), "faults": faults}, open(out, "w"))
     print(f"{site}: {'PASS' if not faults else str(len(faults)) + ' faults'}")
