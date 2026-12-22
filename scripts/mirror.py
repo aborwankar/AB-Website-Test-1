@@ -220,6 +220,9 @@ def defer_script_tags(html, mode):
     return re.sub(r"<!--.*?-->|" + SCRIPT_BLOCK_RE.pattern, fix, html, flags=re.I | re.S)
 
 
+_TM_SESSIONS = {}  # origin -> opener holding the tracker post-password cookie
+
+
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
                  plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False, early_hints=False,
@@ -330,20 +333,42 @@ class Exporter:
 
     # ---------- fetching ----------
 
+    def tm_opener(self, url):
+        """For the gated tracker page only: an opener that has the WordPress post-password cookie.
+        The password comes from the TM_PAGE_PASSWORD environment variable (a GitHub secret)."""
+        sp = urllib.parse.urlsplit(url)
+        origin = f"{sp.scheme}://{sp.netloc}"
+        if origin not in _TM_SESSIONS:
+            import http.cookiejar
+            opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            pw = os.environ.get("TM_PAGE_PASSWORD", "")
+            if pw:
+                body = urllib.parse.urlencode({"post_password": pw}).encode()
+                try:
+                    opener.open(urllib.request.Request(origin + "/wp-login.php?action=postpass", data=body,
+                                                       headers={"User-Agent": USER_AGENT}), timeout=TIMEOUT)
+                except Exception as e:  # a failed unlock shows up as a password form below
+                    print(f"warning: tracker password request failed: {e}", file=sys.stderr)
+            _TM_SESSIONS[origin] = opener
+        return _TM_SESSIONS[origin]
+
     def fetch(self, url, timeout=TIMEOUT, retries=RETRIES):
         last = None
         headers = {"User-Agent": USER_AGENT}
-        # Cloudflare Access service token, sent only for the gated tracker path on the WordPress host
-        cid, csecret = os.environ.get("CF_ACCESS_CLIENT_ID", ""), os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
-        if cid and csecret and urllib.parse.urlsplit(url).path.startswith("/tm-tracker-38a0b29"):
-            headers["CF-Access-Client-Id"] = cid
-            headers["CF-Access-Client-Secret"] = csecret
+        opener = None
+        if urllib.parse.urlsplit(url).path.startswith("/tm-tracker-38a0b29"):
+            # Cloudflare Access service token, sent only for the gated tracker path on the WordPress host
+            cid, csecret = os.environ.get("CF_ACCESS_CLIENT_ID", ""), os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
+            if cid and csecret:
+                headers["CF-Access-Client-Id"] = cid
+                headers["CF-Access-Client-Secret"] = csecret
+            opener = self.tm_opener(url)
         for attempt in range(retries + 1):
             # Non-ASCII characters (e.g. an en dash in an upload's file name) must be percent-encoded
             req = urllib.request.Request(urllib.parse.quote(url, safe=":/?&=%#@+,;~!$'()*[]"),
                                          headers=headers)
             try:
-                with urllib.request.urlopen(req, timeout=timeout) as r:
+                with (opener or urllib.request).urlopen(req, timeout=timeout) as r:
                     return r.status, r.headers.get("Content-Type", ""), r.read(), r.geturl()
             except urllib.error.HTTPError as e:
                 body = e.read() if e.code == 404 else b""
