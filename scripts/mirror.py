@@ -189,8 +189,14 @@ def defer_script_tags(html, mode):
     mode "external": add defer to script files (as WP-Optimize did on dictummedia).
     mode "all": also turn inline scripts into deferred data: addresses (as LiteSpeed Cache did on
     prenupindia), so an inline script that needs jQuery still runs after it.
+    The settings WordPress prints for a script that is already async (id "X-js-extra" or "X-js-before"
+    for "X-js", e.g. Kadence's menu) stay inline: that script may run before anything deferred.
     Left alone: modules, JSON and other data blocks, scripts already async or deferred, and any
     script marked data-no-defer, data-no-optimize or data-cfasync="false"."""
+    async_ids = {i for tag in re.findall(r"<script\b[^>]*>", html, re.I)
+                 if re.search(r"""\sasync(?=[\s=>/])""", re.sub(r"""=\s*("[^"]*"|'[^']*')""", "= ", tag), re.I)
+                 for i in re.findall(r"""\bid=["']([^"']+)["']""", tag)}
+
     def fix(m):
         if m.group(1) is None:             # a comment: leave it, scripts inside it included
             return m.group(0)
@@ -205,6 +211,9 @@ def defer_script_tags(html, mode):
         if re.search(r"\bsrc\s*=", attrs, re.I):
             return f"<script{attrs} defer>{body}</script>"
         if mode != "all" or not body.strip() or "document.write" in body or "document.currentScript" in body:
+            return m.group(0)
+        own = re.search(r"""\bid=["']([^"']+)-(?:extra|before|translations)["']""", attrs, re.I)
+        if own and own.group(1) in async_ids:
             return m.group(0)
         data = base64.b64encode(body.encode("utf-8")).decode("ascii")
         return f'<script{attrs} src="data:text/javascript;base64,{data}" defer></script>'
@@ -584,6 +593,7 @@ class Exporter:
 
         self.add_plugin_chunks()
         self.prune_broken_srcset()
+        self.shrink_images()
         self.freeze_ninja_forms()
         if self.merge_css:
             self.merge_blocking_css()
@@ -592,6 +602,45 @@ class Exporter:
             self.defer_scripts()
         self.write_extras()
         self.report()
+
+    def shrink_images(self):
+        """Save the pictures listed in the site's images.txt (path, largest width, quality) again as
+        smaller files under the same name and type. WordPress keeps the originals. A picture that is
+        missing, can't be read or would not get smaller stays as it is."""
+        path = os.path.join(self.site_dir, "images.txt")
+        if not os.path.exists(path):
+            return
+        try:
+            from PIL import Image
+        except ImportError:
+            log("WARNING: Pillow is not installed, so the pictures in images.txt keep their size")
+            return
+        import io
+        for line in open(path, encoding="utf-8"):
+            line = line.split("#")[0].split()
+            if len(line) != 3:
+                continue
+            name, width, quality = line[0], int(line[1]), int(line[2])
+            full = os.path.abspath(os.path.join(self.out, name.lstrip("/")))
+            if not full.startswith(self.out + os.sep) or not os.path.isfile(full):
+                log(f"WARNING: images.txt: {name} is not in this export")
+                continue
+            before = os.path.getsize(full)
+            try:
+                im = Image.open(full)
+                kind, icc = im.format, im.info.get("icc_profile")
+                if im.width > width:
+                    im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+                buf = io.BytesIO()
+                more = {"JPEG": {"progressive": True, "optimize": True}, "WEBP": {"method": 6}}[kind]
+                im.save(buf, kind, quality=quality, **more, **({"icc_profile": icc} if icc else {}))
+            except Exception as e:
+                log(f"WARNING: images.txt: {name} left as it is ({e})")
+                continue
+            if len(buf.getvalue()) < before:
+                with open(full, "wb") as f:
+                    f.write(buf.getvalue())
+            log(f"Picture {name}: {before // 1024} KB -> {os.path.getsize(full) // 1024} KB")
 
     SRCSET_RE = re.compile(r'(\s(?:data-)?srcset=")([^"]*)(")')
 
