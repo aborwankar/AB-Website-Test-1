@@ -47,6 +47,11 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
 - New pages and posts need no footer sections of their own. Draft 9425 (NRI page) still has its own footer sections: remove them before publishing.
 - Copyright: "Copyright © 2024 - [hfe_current_year] Prenup India. All rights reserved." The static site bakes the year in at build time, so `.github/workflows/yearly-rebuild.yml` runs deploy.yml for prenupindia at 00:05 IST every 1 January.
 
+## Caching plugin replaced by the build (22 Dec 2026)
+- `BUILD_ARGS` in `site.env` does what LiteSpeed Cache did here: one merged stylesheet, scripts deferred in order, emoji script removed. LiteSpeed Cache can be off.
+- This ends the LiteSpeed critical CSS idea above (QUIC.cloud, reminder 17 Jan 2027). If more phone speed is wanted, critical CSS would go in `mirror.py`.
+- The form step (`frozen-forms.json`) now also works on unminified HTML.
+
 ## Oracle move (status 22 Dec 2026)
 - Phase 1 inventory done. This domain has 7 mailboxes on the shared cPanel account; all forward off-server.
 - Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server not yet created (Phase 2).
