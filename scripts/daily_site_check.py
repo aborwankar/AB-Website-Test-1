@@ -5,7 +5,8 @@
       Opens every page in the site's sitemap at phone, tablet and desktop width (Chromium), and on a phone
       in WebKit (Safari's engine). Read-only: a form's send is answered here and never leaves the browser.
   python3 scripts/daily_site_check.py report <results-folder> <old-status.json> <new-status.json>
-      Adds the day's results to status.json (last 8 days), and prints which sites failed or passed.
+      Adds the day's results to status.json (last 8 days), and prints for each site: pass, fail, or still
+      (the same faults as the day before).
 
 status.json is public: it holds dates, pass or fail, speed scores and short fault lines, nothing else.
 """
@@ -376,7 +377,9 @@ def report(folder, old, new):
             faults.append(f"phone speed score {speed}, usually about {median(past[:-1])}")
         short = [f[:110] for f in faults[:3]] + ([f"and {len(faults) - 3} more"] if len(faults) > 3 else [])
         entry["sites"][site] = {"pass": not faults, "pages": r["pages"], "speed": speed, **({"faults": short} if short else {})}
-        print(f"{site}\t{'pass' if not faults else 'fail'}\t{'; '.join(short)}")
+        known = days[-1]["sites"].get(site, {}).get("faults") if days else None
+        # "still": the same faults as the day before, so nobody needs another e-mail
+        print(f"{site}\t{'pass' if not faults else 'still' if short == known else 'fail'}\t{'; '.join(short)}")
     days = (days + [entry])[-KEEP_DAYS:]
     json.dump({"note": "speed = Lighthouse phone score on GitHub's servers; it reads lower than pagespeed.web.dev. Compare it only with itself.",
                "updated": today, "days": days}, open(new, "w"), separators=(",", ":"))

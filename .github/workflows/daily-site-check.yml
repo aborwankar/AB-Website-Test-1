@@ -111,8 +111,9 @@ jobs:
             body="$faults
 
           Details: $RUN"
-            if [ "$result" = fail ]; then
-              if [ -n "$n" ]; then gh issue comment "$n" --repo "${{ github.repository }}" --body "$body"
+            if [ "$result" != pass ]; then
+              if [ -n "$n" ] && [ "$result" = still ]; then echo "$site: same faults as yesterday"
+              elif [ -n "$n" ]; then gh issue comment "$n" --repo "${{ github.repository }}" --body "$body"
               else gh issue create --repo "${{ github.repository }}" --title "$title" --body "$body"; fi
             elif [ -n "$n" ]; then
               gh issue close "$n" --repo "${{ github.repository }}" --comment "Passing again. $RUN"
