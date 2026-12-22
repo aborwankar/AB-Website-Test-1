@@ -1,7 +1,7 @@
 # SITE_CONFIG: borwankarlaw.com
 
 Context for people and AI assistants working on this site. Verify before relying on it.
-Last updated 18 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
+Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 
 ## Setup
 | Item | Value |
@@ -25,3 +25,8 @@ Last updated 18 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 - Home has no forms. Stylesheets are LiteSpeed combined files, not merged or async.
 - 404 double header fixed (ElementsKit Lite Header Footer module off). See project memory.
 - Known gap: no Search Console service account yet (`GSC_SERVICE_ACCOUNT_JSON`).
+
+## Oracle move (status 22 Dec 2026)
+- Phase 1 inventory done. This domain has 6 mailboxes on the shared cPanel account; all forward off-server.
+- Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server not yet created (Phase 2).
+- Database for this site is not yet mapped; that happens during the Phase 3 restore.

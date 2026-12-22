@@ -1,7 +1,7 @@
 # SITE_CONFIG: prenupindia.com
 
 Context for people and AI assistants working on this site. Verify before relying on it.
-Last updated 18 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
+Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 
 ## Setup
 | Item | Value |
@@ -46,3 +46,8 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
 - Footers come from HFE templates (wp-admin: UAE > Header & Footer Builder), not from page content: Footer Grey (7890) on all pages except Contact, Teej Package and backup page 9262; Footer White (7884) on all posts; Footer Contact Page (9450) on Contact only. All have "Enable for Elementor Canvas" on.
 - New pages and posts need no footer sections of their own. Draft 9425 (NRI page) still has its own footer sections: remove them before publishing.
 - Copyright: "Copyright © 2024 - [hfe_current_year] Prenup India. All rights reserved." The static site bakes the year in at build time, so `.github/workflows/yearly-rebuild.yml` runs deploy.yml for prenupindia at 00:05 IST every 1 January.
+
+## Oracle move (status 22 Dec 2026)
+- Phase 1 inventory done. This domain has 7 mailboxes on the shared cPanel account; all forward off-server.
+- Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server not yet created (Phase 2).
+- Database for this site is not yet mapped; that happens during the Phase 3 restore.

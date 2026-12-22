@@ -1,7 +1,7 @@
 # Sites context: WordPress → Cloudflare Pages (static) setup
 
 Context file for people and AI assistants working on Ankur Borwankar's sites.
-Last updated 18 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
+Last updated 22 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
 `sites/ankurborwankar/MIGRATION-RECORD.md`.
 
 ## The sites
@@ -106,3 +106,19 @@ serves** (e.g. dictummedia.com, www.dictummedia.com, ankurborwankar.com, www.ank
 Cloudflare provides those certificates. Keep the names that still point at the server
 (mail., wp., cpanel., webmail., addon domains). Confirm against the AutoSSL log
 (SSL/TLS Status → View log) for the exact failing names.
+
+## Oracle move: status
+
+Goal: move WordPress and domain mail off the paid cPanel host onto Oracle Cloud Always Free and Cloudflare Email Routing. Gmail POP fetching ends in January 2027, so mail must move before then.
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Inventory (read-only cPanel UAPI workflow `cpanel-inventory.yml`, encrypted report) | Done 22 Dec 2026 |
+| 2 | Oracle VM and server setup | Next; needs Ankur's Oracle account |
+| 3 | WordPress restore and wp. switch | Not started |
+| 4 | Mail switch | Not started; must finish before January 2027 |
+| 5 | bobokart.com and dictumnews.com as static pages | Not started |
+| 6 | Watch, cPanel cancel checklist | Not started |
+
+Inventory counts (22 Dec 2026, counts only): 5 hosted domains (1 main, 4 addon) and 4 wp. subdomains; 24 mailboxes, all forwarding off-server, none without a forwarder; 6 databases; 5 cron jobs.
+
