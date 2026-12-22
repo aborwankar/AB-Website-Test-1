@@ -1,7 +1,7 @@
 # SITE_CONFIG: dictummedia.com
 
 Read this first when working on dictummedia.com. Longer history: `GO-LIVE.md`. Repo-wide rules: `/CLAUDE.md`, `/docs/SITES-CONTEXT.md`.
-Last updated 18 Dec 2026.
+Last updated 22 Dec 2026.
 
 ## Status
 Active. Static copy on Cloudflare Pages; WordPress is the editor only. Owner: Ankur Borwankar.
@@ -42,3 +42,8 @@ Active. Static copy on Cloudflare Pages; WordPress is the editor only. Owner: An
 - `dictummedia.com/wp-`, `/anything`, `/xmlrpc.php` all answer **HTTP 200 with the homepage HTML** (not a redirect). Same on `dictummedia.pages.dev`.
 - Cause: Rank Math Redirections "Fallback behavior" = Redirect to homepage (`redirections_fallback: homepage`). On wp., unknown URLs return 301 to the homepage (confirmed), so `mirror.py` `write_404()` follows the redirect, sees 200, and writes no `404.html`. Pages without a top-level `404.html` behaves like an SPA and serves `/index.html` with 200 for every unknown path.
 - Fix applied 18 Dec 2026: Rank Math `redirections_fallback` set to `default` (wp. now returns 404), caches cleared, deploy re-run. `deploy.yml` now fails a dictummedia export that has no `site/404.html`; `mirror.py` logs a WARNING when it cannot capture a 404.
+
+## Oracle move (status 22 Dec 2026)
+- Phase 1 inventory done. This domain has 9 mailboxes on the shared cPanel account; all forward off-server.
+- Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server not yet created (Phase 2).
+- Database for this site is not yet mapped; that happens during the Phase 3 restore.

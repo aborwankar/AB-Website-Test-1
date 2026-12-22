@@ -1,7 +1,7 @@
 # SITE_CONFIG: ankurborwankar.com
 
 Context for people and AI assistants working on this site. Verify before relying on it.
-Last updated 19 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`. History: `sites/ankurborwankar/MIGRATION-RECORD.md`.
+Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`. History: `sites/ankurborwankar/MIGRATION-RECORD.md`.
 
 ## Setup
 | Item | Value |
@@ -37,3 +37,8 @@ Last updated 19 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`. History: `sites
 - 18 Dec 2026: deleted Performance Lab, Classic Editor, Image Placeholders and WP-Optimize; deactivated View Transitions (replaced by WPCode CSS snippet "View transitions (native CSS, replaces View Transitions plugin) - By Claude", copy `wordpress/ankurborwankar/view-transitions-snippet.css`). Speculative Loading kept. Modern Image Formats and Enhanced Responsive Images left active.
 - Cloudflare: Early Hints on since 18 Dec; Speed Brain, Rocket Loader and minify off. Zaraz/GA4 notes live in project memory and `zaraz-ga4/`.
 - Hero preload snippet: `wordpress/ankurborwankar/hero-preload-snippet.php` (WPCode "Hero image preload at top of head (front page) - By Claude").
+
+## Oracle move (status 22 Dec 2026)
+- Phase 1 inventory done. This domain has 2 mailboxes on the shared cPanel account; all forward off-server.
+- Still on cPanel: WordPress (until Phase 3) and mail (until Phase 4). Oracle server not yet created (Phase 2).
+- Database for this site is not yet mapped; that happens during the Phase 3 restore.
