@@ -368,7 +368,7 @@ class Exporter:
             req = urllib.request.Request(urllib.parse.quote(url, safe=":/?&=%#@+,;~!$'()*[]"),
                                          headers=headers)
             try:
-                with (opener or urllib.request).urlopen(req, timeout=timeout) as r:
+                with (opener.open(req, timeout=timeout) if opener else urllib.request.urlopen(req, timeout=timeout)) as r:
                     return r.status, r.headers.get("Content-Type", ""), r.read(), r.geturl()
             except urllib.error.HTTPError as e:
                 body = e.read() if e.code == 404 else b""
