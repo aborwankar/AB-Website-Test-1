@@ -12,6 +12,24 @@
 3. Run workflow **Oracle server setup**.
 4. Weekly backup: Storage > Backup policies > create a policy (weekly incremental, keep 4 weeks), assign it to the boot volume. Stays within the 5 free backups. Do not use the Gold/Silver presets (they exceed 5).
 
+## Capacity retry (`oracle-capacity.yml`)
+Runs the saved stack `web-stack` every 30 minutes until the VM exists, then turns itself off.
+
+Oracle setup: Identity & Security > Domains > Default: user `stack-retry`, group `stack-retry` containing only that user, an API key on that user. Policy in the root compartment:
+
+```
+Allow group stack-retry to use orm-stacks in tenancy
+Allow group stack-retry to manage orm-jobs in tenancy
+Allow group stack-retry to manage instance-family in tenancy
+Allow group stack-retry to use virtual-network-family in tenancy
+Allow group stack-retry to manage volume-family in tenancy
+Allow group stack-retry to read app-catalog-listing in tenancy
+Allow group stack-retry to inspect compartments in tenancy
+```
+
+Secrets: `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_FINGERPRINT`, `OCI_PRIVATE_KEY`, `OCI_STACK_OCID`.
+Once the VM runs, delete the API key in Oracle and these five secrets.
+
 ## Origin certificates (no private key leaves the server)
 1. Download artifact `origin-csr` from the workflow run.
 2. For each CSR: Cloudflare > the zone > SSL/TLS > Origin Server > Create certificate > "Use my private key and CSR".
