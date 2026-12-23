@@ -125,6 +125,18 @@ jobs:
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
 
+      - name: Require the styles of every page
+        run: |
+          # Elementor deletes its stylesheets when WordPress saves or updates something. When that happens during
+          # an export, pages come out with links to styles that are gone. Then deploy nothing: the current site stays.
+          if ! python3 -I scripts/require_styles.py site "$TARGET_BASE" > styles.txt; then
+            cat styles.txt
+            echo "::error title=Site not updated::$SITE was not updated and stays as it is: this export lacks the styling of some pages ($(wc -l < styles.txt) stylesheets, listed above). WordPress probably cleared its styles while the export ran. A save queues its own export; if none follows, run this workflow again in a few minutes."
+            { echo "### $SITE was not updated"; echo "Some pages lacked their styling, so the current site stays as it is. If no other export follows by itself, run this workflow again in a few minutes."; echo '```'; head -50 styles.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Every page has its styles."
+
       - name: Require a real 404 page (dictummedia)
         if: env.SITE == 'dictummedia'
         run: |

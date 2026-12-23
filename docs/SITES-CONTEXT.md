@@ -47,6 +47,8 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
   `--drop-emoji`, `--page-query`. Pictures listed in `sites/<site>/images.txt` are saved again as smaller files. Each site's choice is `BUILD_ARGS` in `sites/<site>/site.env` (ankurborwankar's is in
   `deploy.yml`). This replaces the caching plugins (LiteSpeed Cache, WP-Optimize): turn a part off by removing its option.
   (refuses to deploy a crawl smaller than 100 files, e.g. a firewall challenge page).
+  `scripts/require_styles.py` then refuses an export whose pages link to styles it doesn't hold (WordPress
+  clears Elementor's styles on every save, also while an export runs). The current site stays; run it again.
 - `scripts/` – ankurborwankar's redirects.txt / robots.txt / extra-urls.txt; `sites/dictummedia/` – dictummedia's.
 - Workflows: `deploy.yml` (export+deploy, `site` input; dictummedia defaults written in the YAML
   because repo variables belong to ankurborwankar), `check.yml` (Playwright compare live vs copy,
