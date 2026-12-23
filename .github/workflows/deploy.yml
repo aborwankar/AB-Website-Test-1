@@ -125,6 +125,21 @@ jobs:
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
 
+      - name: Require the unlocked tracker page (borwankarlaw)
+        if: env.SITE == 'borwankarlaw'
+        run: |
+          # The export unlocks this page with TM_PAGE_PASSWORD. If that fails, deploy nothing: the current site stays.
+          page=site/tm-tracker-38a0b29/index.html
+          if [ ! -s "$page" ]; then
+            echo "::error title=Site not updated::The tracker page is missing from this export. See the export step for the fetch error."
+            exit 1
+          fi
+          if grep -q 'name="post_password"' "$page"; then
+            echo "::error title=Site not updated::The tracker page is still the password form. Check that the TM_PAGE_PASSWORD secret matches the page password in WordPress."
+            exit 1
+          fi
+          echo "Tracker page exported and unlocked."
+
       - name: Require the styles of every page
         run: |
           # Elementor deletes its stylesheets when WordPress saves or updates something. When that happens during
