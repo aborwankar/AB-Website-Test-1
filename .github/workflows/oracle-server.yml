@@ -1,0 +1,60 @@
+name: Oracle server setup
+
+# Runs server/oracle/setup.sh on the Oracle VM over SSH. Safe to run again.
+# Needs repo secrets ORACLE_HOST (VM public IP) and ORACLE_SSH_KEY (private key).
+# Optional secret ORACLE_HOST_KEY (a known_hosts line) pins the server's SSH host key.
+# The repo and its logs are public: nothing here prints the address or the key.
+# The CSRs uploaded at the end are public data (host names only).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-server
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+      ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+      ORACLE_HOST_KEY: ${{ secrets.ORACLE_HOST_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare SSH
+        run: |
+          [ -n "$ORACLE_HOST" ] && [ -n "$ORACLE_SSH_KEY" ] || { echo "Set secrets ORACLE_HOST and ORACLE_SSH_KEY"; exit 1; }
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$ORACLE_SSH_KEY" | tr -d '\r' > ~/.ssh/oracle)
+          strict=accept-new
+          if [ -n "$ORACLE_HOST_KEY" ]; then
+            printf '%s\n' "$ORACLE_HOST_KEY" > ~/.ssh/known_hosts; strict=yes
+          fi
+          printf 'Host oracle\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/oracle\n  IdentitiesOnly yes\n  StrictHostKeyChecking %s\n  LogLevel ERROR\n  ConnectTimeout 20\n  ServerAliveInterval 30\n' \
+            "$ORACLE_HOST" "$strict" > ~/.ssh/config
+
+      - name: Copy files and run setup
+        run: |
+          tar -C server -czf - oracle | ssh oracle 'rm -rf ~/setup && mkdir ~/setup && tar -C ~/setup -xzf -'
+          ssh oracle 'sudo bash ~/setup/oracle/setup.sh'
+
+      - name: Fetch certificate requests (public)
+        run: |
+          mkdir csr
+          ssh oracle 'cd /etc/ssl/web && tar -czf - *.csr' | tar -C csr -xzf -
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: origin-csr
+          path: csr/*.csr
+          retention-days: 7
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/oracle

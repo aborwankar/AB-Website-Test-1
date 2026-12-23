@@ -1,0 +1,23 @@
+#cloud-config
+# Title: Oracle web server - first boot (cloud-init)
+# Paste into "Initialization script" when creating the VM. Contains no secrets.
+# The full server setup runs later from .github/workflows/oracle-server.yml.
+package_update: true
+package_upgrade: true
+timezone: Asia/Kolkata
+ssh_pwauth: false
+disable_root: true
+packages:
+  - fail2ban
+  - unattended-upgrades
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-hardening.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+runcmd:
+  # Oracle's Ubuntu image uses iptables, not ufw (ufw can stop the VM from booting).
+  - iptables -I INPUT 1 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT
+  - netfilter-persistent save
+  - systemctl restart ssh
