@@ -1,0 +1,51 @@
+name: New WordPress on cPanel
+
+# Sets up WordPress for a domain whose DNS is elsewhere (scripts/wp_setup/setup.py).
+# check is read-only. install only creates new things and refuses a folder that already has WordPress.
+# Needs repo secret CPANEL_TOKEN and repo variables CPANEL_HOST, CPANEL_USER (as cpanel-inventory.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      hostname:
+        description: "e.g. wp.mcborwankar.com"
+        required: true
+      short:
+        description: "3-10 letters/digits for the database name, e.g. wpmcb"
+        required: true
+      phase:
+        type: choice
+        options: [check, install]
+        default: check
+      confirm:
+        description: "For install: type the hostname again"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wp-setup
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: cPanel API
+        env:
+          CPANEL_HOST: ${{ vars.CPANEL_HOST }}
+          CPANEL_USER: ${{ vars.CPANEL_USER }}
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+          HOSTNAME_IN: ${{ inputs.hostname }}
+          SHORT: ${{ inputs.short }}
+          PHASE: ${{ inputs.phase }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$PHASE" = install ] && [ "$CONFIRM" != "$HOSTNAME_IN" ]; then
+            echo "Type the hostname in 'confirm' to install"; exit 1; fi
+          python3 -I scripts/wp_setup/setup.py "$PHASE" "$HOSTNAME_IN" "$SHORT"

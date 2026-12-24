@@ -54,7 +54,7 @@ jobs:
       - name: Collect inventory (read-only UAPI calls)
         run: |
           python3 -I - <<'PY'
-          import json, os, urllib.parse, urllib.request
+          import json, os, re, urllib.parse, urllib.request
 
           BASE = f"https://{os.environ['CPANEL_HOST']}:2083"
           TOKEN = os.environ["CPANEL_TOKEN"]
@@ -209,6 +209,10 @@ jobs:
           print(f"Wrote {OUT}: {len(pops)} mailboxes, {len(no_fwd)} without forwarder, "
                 f"{len(dbs)} databases, {len(crons)} cron jobs, {len(errors)} errors.")
           print("Contents are not printed here; open the artifact.")
+          # Safe to log: the failing call and the HTTP status or error type, no account data
+          for e in errors:
+              m = re.search(r"HTTP Error \d+|urlopen error|status=\d|timed out|JSONDecodeError|Expecting value", e)
+              print(f"  failed: {e.split(':')[0]} -> {m.group(0) if m else 'API error'}")
           PY
 
       - name: Encrypt report to the owner's public key
