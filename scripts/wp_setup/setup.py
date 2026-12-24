@@ -99,6 +99,14 @@ def fetch(url):
     return zipfile.ZipFile(io.BytesIO(r.content))
 
 
+def put(out, name, data, mode=0o644):
+    """Without a mode, zip entries extract as 0600 and Apache cannot read them (403)."""
+    info = zipfile.ZipInfo(name, time.localtime()[:6])
+    info.external_attr = (0o100000 | mode) << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    out.writestr(info, data)
+
+
 def add(out, src, prefix, strip="", skip=()):
     for i in src.infolist():
         name = i.filename[len(strip):] if i.filename.startswith(strip) else i.filename
@@ -106,7 +114,7 @@ def add(out, src, prefix, strip="", skip=()):
             continue
         if name.startswith("/") or ".." in name.split("/"):
             sys.exit("Unsafe path in a downloaded zip")
-        out.writestr(prefix + name, src.read(i), zipfile.ZIP_DEFLATED)
+        put(out, prefix + name, src.read(i))
 
 
 def download_link(kind, slug):
@@ -163,6 +171,57 @@ RewriteRule . /index.php [L]
 """
 
 
+def package(config=None):
+    """One zip of WordPress, theme, plugins and our files; config is wp-config.php, if it is to be written."""
+    print("Downloading from wordpress.org")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as out:
+        add(out, fetch("https://wordpress.org/latest.zip"), "", "wordpress/",
+            ("wp-content/plugins/", "wp-content/themes/"))
+        add(out, fetch(download_link("theme", THEME)), "wp-content/themes/")
+        for slug in PLUGINS:
+            add(out, fetch(download_link("plugin", slug)), "wp-content/plugins/")
+        for d in ("wp-content/plugins/", "wp-content/themes/"):
+            put(out, d + "index.php", "<?php // Silence is golden.\n")
+        put(out, "wp-content/mu-plugins/ab-first-run.php", (Path(__file__).parent / "ab-first-run.php").read_text())
+        put(out, ".htaccess", HTACCESS)
+        if config:
+            put(out, "wp-config.php", config, 0o600)
+    return buf.getvalue()
+
+
+def upload(root, data):
+    home = uapi("DomainInfo", "single_domain_data", domain=HOST)["homedir"].rstrip("/")
+    name = f"ab-wp-setup-{secrets.token_hex(6)}.zip"
+    # Home folder, outside every web root: the zip can hold wp-config.php
+    res = uapi("Fileman", "upload_files", files={"file-1": (name, data)}, dir=home)
+    if res.get("failed"):
+        sys.exit(f"Upload failed: {[u.get('reason') for u in res.get('uploads', [])]}")
+    try:
+        api2("Fileman", "fileop", op="extract", sourcefiles=f"{home}/{name}", destfiles=root, doubledecode=0)
+    finally:
+        api2("Fileman", "fileop", op="unlink", sourcefiles=f"{home}/{name}", doubledecode=0)
+
+
+def htaccess_mode(root):
+    for f in uapi("Fileman", "list_files", dir=root, show_hidden=1, include_permissions=1):
+        if f["file"] == ".htaccess":
+            return str(f.get("nicemode"))
+
+
+def repair():
+    """Re-extracts an install whose files came out unreadable (0600). Keeps wp-config.php."""
+    root = docroot()
+    mode = root and htaccess_mode(root)
+    if mode not in ("0600", "600"):
+        sys.exit(f"Nothing to repair (.htaccess mode {mode}); nothing changed")
+    upload(root, package())
+    mode = htaccess_mode(root)
+    print(f".htaccess mode is now {mode}")
+    if mode not in ("0644", "644"):
+        sys.exit("Permissions unchanged")
+
+
 def install():
     root = docroot()
     if not root:
@@ -183,32 +242,9 @@ def install():
     if {"wp-load.php", "wp-config.php"} & set(files_in(root)):
         sys.exit(f"WordPress files already in {root}; nothing changed")
 
-    print("Downloading from wordpress.org")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as out:
-        add(out, fetch("https://wordpress.org/latest.zip"), "", "wordpress/",
-            ("wp-content/plugins/", "wp-content/themes/"))
-        add(out, fetch(download_link("theme", THEME)), "wp-content/themes/")
-        for slug in PLUGINS:
-            add(out, fetch(download_link("plugin", slug)), "wp-content/plugins/")
-        for d in ("wp-content/plugins/", "wp-content/themes/"):
-            out.writestr(d + "index.php", "<?php // Silence is golden.\n")
-        out.writestr("wp-content/mu-plugins/ab-first-run.php",
-                     (Path(__file__).parent / "ab-first-run.php").read_text())
-        out.writestr(".htaccess", HTACCESS)
-        out.writestr("wp-config.php", wp_config())
-    print(f"Database {DB} ready. Uploading {len(buf.getvalue()) // 1_000_000} MB")
-
-    home = uapi("DomainInfo", "single_domain_data", domain=HOST)["homedir"].rstrip("/")
-    name = f"ab-wp-setup-{secrets.token_hex(6)}.zip"
-    # Home folder, outside every web root: the zip holds wp-config.php
-    res = uapi("Fileman", "upload_files", files={"file-1": (name, buf.getvalue())}, dir=home)
-    if res.get("failed"):
-        sys.exit(f"Upload failed: {[u.get('reason') for u in res.get('uploads', [])]}")
-    try:
-        api2("Fileman", "fileop", op="extract", sourcefiles=f"{home}/{name}", destfiles=root, doubledecode=0)
-    finally:
-        api2("Fileman", "fileop", op="unlink", sourcefiles=f"{home}/{name}", doubledecode=0)
+    data = package(wp_config())
+    print(f"Database {DB} ready. Uploading {len(data) // 1_000_000} MB")
+    upload(root, data)
     have = set(files_in(root))
     if not {"wp-load.php", "wp-config.php", ".htaccess"} <= have:
         sys.exit("Extract finished but WordPress files are missing")
@@ -222,8 +258,10 @@ def install():
 
 if PHASE == "install":
     install()
+elif PHASE == "repair":
+    repair()
 elif PHASE != "check":
-    sys.exit("phase must be check or install")
+    sys.exit("phase must be check, install or repair")
 status()
 if PHASE == "install":
     print(f"Next: open https://{HOST}/wp-admin/install.php and create the admin account.")
