@@ -963,9 +963,14 @@ class Exporter:
         log(f"Deferred scripts ({self.defer_js}): {pages} pages")
 
     def write_404(self):
-        url = self.source + "/__static-export-404-check__/"
-        status, _, body, _ = self.fetch_page(url)
-        if status == 404 and body:
+        # A published page at /page-not-found/ is the site's own 404 design; otherwise the theme's.
+        url = self.source + "/page-not-found/"
+        status, _, body, final = self.fetch_page(url)
+        own = status == 200 and bool(body) and final.rstrip("/") == url.rstrip("/")
+        if not own:
+            url = self.source + "/__static-export-404-check__/"
+            status, _, body, _ = self.fetch_page(url)
+        if (own or status == 404) and body:
             raw = self.strip_page_query(body.decode("utf-8", errors="replace"))
             if self.drop_emoji:
                 raw = drop_emoji_scripts(raw)
