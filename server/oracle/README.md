@@ -13,7 +13,7 @@
 4. Weekly backup: Storage > Backup policies > create a policy (weekly incremental, keep 4 weeks), assign it to the boot volume. Stays within the 5 free backups. Do not use the Gold/Silver presets (they exceed 5).
 
 ## Capacity retry (`oracle-capacity.yml`)
-Runs the saved stack `web-stack` every 30 minutes until the VM exists, then turns itself off.
+Runs the saved stack `web-stack` every 30 minutes (looping inside each run) until the VM exists, then turns itself off.
 
 Oracle setup: Identity & Security > Domains > Default: user `stack-retry`, group `stack-retry` containing only that user, an API key on that user. Policy in the root compartment:
 
