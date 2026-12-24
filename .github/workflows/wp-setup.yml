@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       hostname:
-        description: "e.g. wp.mcborwankar.com"
+        description: "e.g. mcb.dictummedia.com or wp.example.com"
         required: true
       short:
         description: "3-10 letters/digits for the database name, e.g. wpmcb"

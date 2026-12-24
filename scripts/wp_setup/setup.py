@@ -4,7 +4,7 @@ Sets up a new WordPress on the shared cPanel account through its API (no SSH), f
 whose DNS is hosted elsewhere. Creates only new things: refuses if the folder already holds WordPress.
 Env: CPANEL_HOST, CPANEL_USER, CPANEL_TOKEN. Usage: setup.py check|install <hostname> <short-name>
   check    read-only: what exists on the account, and where <hostname> resolves
-  install  addon domain <hostname> in its own folder outside public_html, database and user,
+  install  <hostname> (subdomain of the main domain, else addon domain wp.<domain>) in its own folder outside public_html, database and user,
            WordPress + theme + plugins, wp-config.php, noindex .htaccess, AutoSSL run
 The database password and salts are generated here and go only into wp-config.php; never printed.
 The WordPress admin account is NOT created: the owner does that at https://<hostname>/wp-admin/install.php.
@@ -22,8 +22,8 @@ from pathlib import Path
 import requests
 
 PHASE, HOST, SHORT = sys.argv[1], sys.argv[2].lower(), sys.argv[3].lower()
-if not re.fullmatch(r"wp\.[a-z0-9-]+\.[a-z]{2,}", HOST) or not re.fullmatch(r"[a-z0-9]{3,10}", SHORT):
-    sys.exit("hostname must be wp.<domain>; short name 3-10 lower-case letters/digits")
+if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", HOST) or not re.fullmatch(r"[a-z0-9]{3,10}", SHORT):
+    sys.exit("bad hostname; short name must be 3-10 lower-case letters/digits")
 USER = os.environ["CPANEL_USER"]
 BASE = f"https://{os.environ['CPANEL_HOST']}:2083"
 S = requests.Session()
@@ -166,7 +166,14 @@ RewriteRule . /index.php [L]
 def install():
     root = docroot()
     if not root:
-        api2("AddonDomain", "addaddondomain", newdomain=HOST, subdomain=SHORT, dir=HOST)
+        main = uapi("DomainInfo", "list_domains")["main_domain"]
+        label, parent = HOST.split(".", 1)
+        if parent == main:  # temporary address: a subdomain of the account's own main domain
+            uapi("SubDomain", "addsubdomain", domain=label, rootdomain=main, dir=HOST)
+        elif label == "wp":
+            api2("AddonDomain", "addaddondomain", newdomain=HOST, subdomain=SHORT, dir=HOST)
+        else:
+            sys.exit(f"hostname must be wp.<domain> or <name>.{main}")
         root = docroot()
         if not root:
             sys.exit(f"{HOST} not listed after creating it")
