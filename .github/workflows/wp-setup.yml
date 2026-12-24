@@ -7,17 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       hostname:
-        description: "e.g. wp.mcborwankar.com"
+        description: "e.g. mcb.dictummedia.com or wp.example.com"
         required: true
       short:
         description: "3-10 letters/digits for the database name, e.g. wpmcb"
         required: true
       phase:
         type: choice
-        options: [check, install]
+        options: [check, install, repair]
         default: check
       confirm:
-        description: "For install: type the hostname again"
+        description: "For install and repair: type the hostname again"
         default: ""
 
 permissions:
@@ -46,6 +46,6 @@ jobs:
           PHASE: ${{ inputs.phase }}
           CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "$PHASE" = install ] && [ "$CONFIRM" != "$HOSTNAME_IN" ]; then
-            echo "Type the hostname in 'confirm' to install"; exit 1; fi
+          if [ "$PHASE" != check ] && [ "$CONFIRM" != "$HOSTNAME_IN" ]; then
+            echo "Type the hostname in 'confirm' to change anything"; exit 1; fi
           python3 -I scripts/wp_setup/setup.py "$PHASE" "$HOSTNAME_IN" "$SHORT"
