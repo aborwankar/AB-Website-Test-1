@@ -135,9 +135,9 @@ jobs:
               f="sites/$SITE/site.env"
               [[ "$SITE" =~ ^[a-z0-9-]+$ && -f "$f" ]] || { echo "Unknown site: $SITE"; exit 1; }
               get() { sed -n "s/^$1=//p" "$f" | head -1; }
-              D=$(get DOMAIN); LEAK=$(get CHECK_LEAK); LEAK="${LEAK:-wp.$D}"
-              if [ "$(get LIVE)" = "true" ]; then LIVE="https://wp.$D"; COPY="https://$D"
-              else LIVE="https://$D"; COPY="https://$(get PAGES_PROJECT).pages.dev"; fi ;;
+              D=$(get DOMAIN); LEAK=$(get CHECK_LEAK); LEAK="${LEAK:-wp.$D}"; SRC=$(get SOURCE)
+              if [ "$(get LIVE)" = "true" ]; then LIVE="${SRC:-https://wp.$D}"; COPY="https://$D"
+              else LIVE="${SRC:-https://$D}"; COPY="https://$(get PAGES_PROJECT).pages.dev"; fi ;;
           esac
           [ -n "$IN_LIVE" ] && LIVE="$IN_LIVE"
           [ -n "$IN_COPY" ] && COPY="$IN_COPY"

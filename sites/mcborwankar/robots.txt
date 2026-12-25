@@ -1,0 +1,6 @@
+# robots.txt for the static mcborwankar.com (replaces the one WordPress/Rank Math serves).
+User-agent: *
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+Sitemap: https://mcborwankar.com/sitemap_index.xml
