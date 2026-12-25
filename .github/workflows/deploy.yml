@@ -76,11 +76,13 @@ jobs:
               # <domain> itself (mcborwankar: the old site is on Wix, WordPress is on another address)
               SRC=$(get SOURCE)
               if [ "$(get LIVE)" = "true" ]; then
-                SOURCE_URL="${SRC:-https://wp.$D}"; TARGET_BASE="https://$D"; NOINDEX="false"
+                # MAIN_WWW=true: the site's main address is www.<domain>
+                MAIN="$D"; [ "$(get MAIN_WWW)" = "true" ] && MAIN="www.$D"
+                SOURCE_URL="${SRC:-https://wp.$D}"; TARGET_BASE="https://$MAIN"; NOINDEX="false"
                 # HOST_REPLACES=false (dictummedia): only EXTRA_REPLACES, no standard wp.<domain> pairs
                 if [ "$(get HOST_REPLACES)" != "false" ]; then
                   H="${SOURCE_URL#https://}"
-                  REPLACES="https%3A%2F%2F$H=https%3A%2F%2F$D|\"$H\"=\"$D\"${REPLACES:+|$REPLACES}"
+                  REPLACES="https%3A%2F%2F$H=https%3A%2F%2F$MAIN|\"$H\"=\"$MAIN\"${REPLACES:+|$REPLACES}"
                 fi
               else
                 SOURCE_URL="${SRC:-https://$D}"; TARGET_BASE="relative"; NOINDEX="true"
