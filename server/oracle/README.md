@@ -4,7 +4,7 @@
 |---|---|
 | `cloud-init.yaml` | "Oracle web server - first boot (cloud-init)", pasted when creating the VM |
 | `setup.sh` | Full server setup, safe to re-run |
-| `certs/` | Cloudflare Origin certificates (public part only), added after the first run |
+| `certs/` | Cloudflare Origin certificates (public part only), added after the first run, one per host in `HOSTS` in `setup.sh` |
 
 ## Owner steps
 1. Create the VM: Ubuntu 24.04, `VM.Standard.A1.Flex`, 1 OCPU, 6 GB, 50 GB boot volume, public IPv4, cloud-init pasted. Security list allows TCP 22, 80, 443.
@@ -32,7 +32,7 @@ Once the VM runs, delete the API key in Oracle and these five secrets.
 
 ## Origin certificates (no private key leaves the server)
 1. Download artifact `origin-csr` from the workflow run.
-2. For each CSR: Cloudflare > the zone > SSL/TLS > Origin Server > Create certificate > "Use my private key and CSR".
+2. For each CSR (five hosts: four `wp.` hosts and one `mcb.` host): Cloudflare > the zone > SSL/TLS > Origin Server > Create certificate > "Use my private key and CSR".
 3. Commit each certificate as `certs/wp.<domain>.pem` and run the workflow again.
 4. SSL mode Full (strict) and the `wp.` DNS records change in phase 3, after the owner's yes.
 

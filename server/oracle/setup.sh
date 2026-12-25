@@ -5,7 +5,8 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
-SITES=(ankurborwankar.com dictummedia.com borwankarlaw.com prenupindia.com)
+# Every WordPress host the server serves (editing copies). Public sites are static and not served here.
+HOSTS=(wp.ankurborwankar.com wp.dictummedia.com wp.borwankarlaw.com wp.prenupindia.com mcb.dictummedia.com)
 PHP=8.3
 export DEBIAN_FRONTEND=noninteractive
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
@@ -111,8 +112,8 @@ server {
 }
 CONF
 ln -sf /etc/nginx/sites-available/000-catchall /etc/nginx/sites-enabled/
-for d in "${SITES[@]}"; do
-  host="wp.$d"; root="/var/www/$host"; key="/etc/ssl/web/$host.key"; csr="/etc/ssl/web/$host.csr"
+for host in "${HOSTS[@]}"; do
+  root="/var/www/$host"; key="/etc/ssl/web/$host.key"; csr="/etc/ssl/web/$host.csr"
   install -d -o www-data -g www-data "$root"
   # The private key is created here and never leaves the server. Only the CSR is shared.
   [ -f "$key" ] || (umask 077; openssl genrsa -out "$key" 2048 2>/dev/null)
