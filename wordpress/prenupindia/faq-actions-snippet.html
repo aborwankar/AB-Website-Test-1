@@ -48,8 +48,10 @@
   }
   .pf-main .pf-act .pf-wa { gap: 6px; }
 }
+/* Below 375px: keep the WhatsApp icon, shorten the label to "Send" */
 @media (max-width: 374px) {
-  .pf-main .pf-act .pf-wa svg { display: none; }
+  .pf-main .pf-act .pf-wa { font-size: 0 !important; gap: 3px; }
+  .pf-main .pf-act .pf-wa::after { content: "Send"; font-size: 14px; }
 }
 
 /* Mobile: centre the section icon on its heading (drops the image widget's inner top margin) */
