@@ -17,7 +17,8 @@ Oracle move: see `docs/HOSTING-NOTES.md`.
 
 ## Rules
 - Ask before deleting anything. Keep the design unchanged. Never handle passwords, tokens or keys.
-- Snippets carry their WPCode title at the top. Always give a snippet's name when mentioning it.
+- Claude creates and edits snippets through the site's WordPress connector. Show the change and get a go before changing anything live. Each snippet starts with its WPCode title.
+- Always give a snippet's name when mentioning it.
 - Never trash anything created before 19 Dec 2026; trash only test drafts made in the footer work, after the owner's yes.
 - Deploy only branch `main`. PRs are for the owner to merge.
 - WordPress changes are made in WordPress, not by PR. Update an existing snippet before writing a new one. Before re-running a failed deploy, confirm which site it is for.

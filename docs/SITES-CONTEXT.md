@@ -79,10 +79,10 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
 - Never handle passwords, API tokens or keys; the owner pastes them into wp-admin, GitHub
   secrets or wp-config. Public keys (e.g. Web3Forms) are fine.
 - Ask before deleting anything. Keep the design unchanged.
-- Snippets: the AI writes them (with a WPCode title at the top), the owner pastes them into WPCode.
+- Snippets: the AI creates and edits them through the WordPress connector (WPCode title at the top).
 - Manage WordPress through the Easy MCP connectors (not WPVibe). Run image edits one at a time.
 - Be fast: batch changes, one test round at the end, short updates.
-- Lessons: clear Elementor + WP-Optimize caches before rebuilds; Elementor `set_fields` can't write
+- Lessons: clear Elementor caches before rebuilds; Elementor `set_fields` can't write
   image/link fields (use set_image with an attachment ID; upload sub-sizes as their own attachments
   for backgrounds); Easy MCP `wp_cli_run` refuses plugin/config/db commands; site cache clear has a
   5-minute cooldown; don't defer scripts with a plugin on Elementor (CLS); the build's `--defer-js`

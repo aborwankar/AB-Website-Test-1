@@ -18,7 +18,7 @@ Oracle move: see `docs/HOSTING-NOTES.md`.
 ## Rules
 - Ask before deleting anything. Keep the design unchanged. Never handle passwords, tokens or keys.
 - No changes to WordPress, Cloudflare or this repo's deploy without the owner's go-ahead.
-- Snippets carry their WPCode title at the top; the owner pastes them into WordPress.
+- Claude creates and edits snippets through the site's WordPress connector. Show the change and get a go before changing anything live. Each snippet starts with its WPCode title.
 - Prenup India is not a law firm. Form entries are never deleted.
 - WordPress changes are made in WordPress, not by PR. Update an existing snippet before writing a new one. Before re-running a failed deploy, confirm which site it is for.
 

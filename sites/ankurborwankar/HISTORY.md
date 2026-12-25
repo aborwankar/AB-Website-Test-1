@@ -25,4 +25,5 @@ Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`. History: `sites
 - Copyright: "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved." (shown with an en dash). The static site bakes the year in at build time, so `.github/workflows/yearly-rebuild.yml` runs deploy.yml for ankurborwankar at 00:15 UTC on 1 January (PR #45).
 - Photos and Articles lost the small arrow notch that sat above their strip (owner chose to drop it, 19 Dec 2026). Elementor revisions of every stripped page are kept.
 - Test drafts "TEST footer - Home/Contact/Author" (37438, 37439, 37440) were made for previews; trash only with the owner's yes.
+- Snippets carry their WPCode title at the top. Always give a snippet's name when mentioning it.
 ```

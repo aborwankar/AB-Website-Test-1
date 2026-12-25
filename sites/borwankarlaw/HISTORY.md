@@ -23,4 +23,5 @@ Last updated 22 Dec 2026. Shared setup: `docs/SITES-CONTEXT.md`.
 - `/book` is a real consultation booking page: test it after every change.
 - Ask before deleting anything. Keep the design unchanged.
 - Never handle passwords, tokens or keys. PRs: owner merges. Deploy only main to production.
+- Snippets carry their WPCode title at the top; the owner pastes them (connector can't update wpcode snippets).
 ```

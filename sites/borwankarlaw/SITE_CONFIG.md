@@ -18,7 +18,7 @@ Oracle move: see `docs/HOSTING-NOTES.md`.
 - `/book` is a real consultation booking page.
 - Ignore the "DM Site Footer 20231216" Elementor template.
 - Ask before deleting anything. Keep the design unchanged. Never handle passwords, tokens or keys.
-- Snippets carry their WPCode title at the top; the owner pastes them (connector can't update wpcode snippets).
+- Claude creates and edits snippets through the site's WordPress connector. Show the change and get a go before changing anything live. Each snippet starts with its WPCode title.
 - PRs: owner merges. Deploy only main to production.
 - WordPress changes are made in WordPress, not by PR. Update an existing snippet before writing a new one. Before re-running a failed deploy, confirm which site it is for.
 

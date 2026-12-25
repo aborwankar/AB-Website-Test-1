@@ -51,4 +51,5 @@ Note: confirmed 18 Dec 2026 that prenupindia.com is served by Cloudflare Pages (
 - Ask before deleting anything. Keep the design unchanged.
 - Never handle passwords, tokens or keys.
 - **Anchors:** home hero "Create Prenup" button should scroll to `#prenup-scroll` (Prenup Packages section). Other `#` anchors may have broken in the migration; see earlier thread.
+- Snippets carry their WPCode title at the top; the owner pastes them into WordPress.
 ```

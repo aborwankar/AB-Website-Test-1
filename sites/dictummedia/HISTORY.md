@@ -35,4 +35,8 @@ Last updated 22 Dec 2026.
 Last updated 22 Dec 2026. Per-site records: `sites/dictummedia/GO-LIVE.md`,
 - Forms: dictummedia uses Ninja Forms markup + the Web3Forms snippet (static copy only, detected via
   `<meta name="static-export">`). Web3Forms blocks scripted browsers from data centres: real sends
+- Snippets start with their WPCode title; the owner pastes them.
+- Clear Elementor and WP-Optimize caches before a rebuild. Use Elementor Shortcode widgets for forms, never the WordPress-widget wrapper.
+- Snippets: the AI writes them (with a WPCode title at the top), the owner pastes them into WPCode.
+- Lessons: clear Elementor + WP-Optimize caches before rebuilds; Elementor `set_fields` can't write
 ```

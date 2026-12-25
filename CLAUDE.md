@@ -8,6 +8,6 @@ Per-site history: `sites/<site>/HISTORY.md`, `sites/dictummedia/GO-LIVE.md`,
 Moving another site: `docs/MIGRATION-CHECKLIST.md` (workflow `migrate.yml`).
 
 Key rules: never handle passwords/tokens/keys; ask before deleting anything; keep the design
-unchanged; snippets carry their WPCode title at the top and the owner pastes them; dispatch
+unchanged; edit snippets through the WordPress connector (WPCode title at the top); dispatch
 workflows via REST (`gh api ... /dispatches`), GraphQL is blocked; repo variables can't be read,
 so dictummedia's defaults live in the workflow YAML.
