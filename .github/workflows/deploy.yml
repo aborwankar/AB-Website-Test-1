@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       site:
-        description: "Which site to export: ankurborwankar, or any site with sites/<site>/site.env (dictummedia, borwankarlaw, prenupindia)"
+        description: "Which site to export: ankurborwankar, or any site with sites/<site>/site.env (dictummedia, borwankarlaw, prenupindia, mcborwankar)"
         default: ankurborwankar
       source:
         description: "Override: WordPress address to crawl (blank = site default)"
@@ -72,14 +72,18 @@ jobs:
               [[ "$SITE" =~ ^[a-z0-9-]+$ && -f "$f" ]] || { echo "Unknown site: $SITE"; exit 1; }
               get() { sed -n "s/^$1=//p" "$f" | head -1; }
               D=$(get DOMAIN); PAGES_PROJECT=$(get PAGES_PROJECT); SITE_DIR="sites/$SITE"; REPLACES=$(get EXTRA_REPLACES); BUILD_ARGS=$(get BUILD_ARGS)
+              # SOURCE (optional): WordPress address to crawl when it isn't wp.<domain> or, before go-live,
+              # <domain> itself (mcborwankar: the old site is on Wix, WordPress is on another address)
+              SRC=$(get SOURCE)
               if [ "$(get LIVE)" = "true" ]; then
-                SOURCE_URL="https://wp.$D"; TARGET_BASE="https://$D"; NOINDEX="false"
+                SOURCE_URL="${SRC:-https://wp.$D}"; TARGET_BASE="https://$D"; NOINDEX="false"
                 # HOST_REPLACES=false (dictummedia): only EXTRA_REPLACES, no standard wp.<domain> pairs
                 if [ "$(get HOST_REPLACES)" != "false" ]; then
-                  REPLACES="https%3A%2F%2Fwp.$D=https%3A%2F%2F$D|\"wp.$D\"=\"$D\"${REPLACES:+|$REPLACES}"
+                  H="${SOURCE_URL#https://}"
+                  REPLACES="https%3A%2F%2F$H=https%3A%2F%2F$D|\"$H\"=\"$D\"${REPLACES:+|$REPLACES}"
                 fi
               else
-                SOURCE_URL="https://$D"; TARGET_BASE="relative"; NOINDEX="true"
+                SOURCE_URL="${SRC:-https://$D}"; TARGET_BASE="relative"; NOINDEX="true"
               fi ;;
           esac
           [ -n "$IN_SOURCE" ] && SOURCE_URL="$IN_SOURCE"

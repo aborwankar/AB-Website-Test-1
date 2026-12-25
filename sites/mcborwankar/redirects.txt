@@ -1,0 +1,4 @@
+# Redirects for mcborwankar.com (static site), one per line:  /old-path/  /new-path-or-URL  code
+# Same as Rank Math -> Redirections rule 1: the empty Wix services page goes to Contact.
+/inquiry-services-page /contact-dr-meeran-chadha-borwankar/ 301
+/inquiry-services-page/ /contact-dr-meeran-chadha-borwankar/ 301
