@@ -1,7 +1,7 @@
 name: Oracle capacity retry
 
 # Applies the saved Resource Manager stack every 30 minutes until the VM "web" exists,
-# then disables itself. One run lasts up to 5 hours; the next one queues behind it.
+# then disables itself. One run lasts about 5 hours, then starts the next; the schedule is only a fallback.
 # Needs repo secrets OCI_USER_OCID, OCI_TENANCY_OCID, OCI_FINGERPRINT, OCI_PRIVATE_KEY and
 # OCI_STACK_OCID, for a user limited as described in server/oracle/README.md.
 # Logs are public: no OCIDs, addresses or Oracle output are printed.
@@ -21,7 +21,7 @@ jobs:
   apply:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 355
     env:
       OCI_CLI_USER: ${{ secrets.OCI_USER_OCID }}
       OCI_CLI_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
@@ -95,5 +95,7 @@ jobs:
           # GitHub often skips scheduled runs for hours, so each run keeps trying by itself.
           for i in $(seq 10); do
             try_once
-            [ "$i" = 10 ] || sleep 1800
+            sleep 1800
           done
+          # GitHub allows a workflow to dispatch itself with its own token, so no outside scheduler is needed.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/oracle-capacity.yml/dispatches" -f ref=main
