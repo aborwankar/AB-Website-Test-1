@@ -52,10 +52,8 @@
   .pf-main .pf-act .pf-wa svg { display: none; }
 }
 
-/* Mobile: top-align the section icon with its heading */
+/* Mobile: centre the section icon on its heading (drops the image widget's inner top margin) */
 @media (max-width: 767px) {
-  .pf-main .elementor-container:has(> .elementor-column > .elementor-widget-wrap > .pf-img) {
-    align-items: flex-start !important;
-  }
+  .pf-main .pf-img .elementor-widget-container { margin: 0 !important; }
 }
 </style>
