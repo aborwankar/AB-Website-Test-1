@@ -1,0 +1,63 @@
+################ mcborwankar.com  (Fri Dec 25 17:02:34 UTC 2026)
+== delegation at the .com registry (what the registrar has set)
+mcborwankar.com.	172800	IN	NS	gemma.ns.cloudflare.com.
+mcborwankar.com.	172800	IN	NS	lee.ns.cloudflare.com.
+gemma.ns.cloudflare.com. 172800	IN	A	108.162.194.27
+gemma.ns.cloudflare.com. 172800	IN	A	162.159.38.27
+gemma.ns.cloudflare.com. 172800	IN	A	172.64.34.27
+gemma.ns.cloudflare.com. 172800	IN	AAAA	2606:4700:50::a29f:261b
+gemma.ns.cloudflare.com. 172800	IN	AAAA	2803:f800:50::6ca2:c21b
+gemma.ns.cloudflare.com. 172800	IN	AAAA	2a06:98c1:50::ac40:221b
+lee.ns.cloudflare.com.	172800	IN	A	108.162.193.129
+lee.ns.cloudflare.com.	172800	IN	A	172.64.33.129
+lee.ns.cloudflare.com.	172800	IN	A	173.245.59.129
+lee.ns.cloudflare.com.	172800	IN	AAAA	2606:4700:58::adf5:3b81
+lee.ns.cloudflare.com.	172800	IN	AAAA	2803:f800:50::6ca2:c181
+lee.ns.cloudflare.com.	172800	IN	AAAA	2a06:98c1:50::ac40:2181
+== NS via public resolver: gemma.ns.cloudflare.com
+lee.ns.cloudflare.com
+== SOA: gemma.ns.cloudflare.com. dns.cloudflare.com. 2423700328 10000 2400 604800 1800
+---- records answered by gemma.ns.cloudflare.com (with TTLs)
+_domainconnect.mcborwankar.com.	3600 IN	TXT	"api.cloudflare.com/client/v4/dns/domainconnect"
+mcborwankar.com.	3600	IN	A	185.230.63.107
+mcborwankar.com.	3600	IN	A	185.230.63.171
+mcborwankar.com.	3600	IN	A	185.230.63.186
+wp.mcborwankar.com.	3600	IN	A	103.14.121.95
+www.mcborwankar.com.	3600	IN	CNAME	cdn3.wixdns.net.
+---- zone transfer attempt (usually refused)
+; Transfer failed.
+---- records answered by lee.ns.cloudflare.com (with TTLs)
+_domainconnect.mcborwankar.com.	3600 IN	TXT	"api.cloudflare.com/client/v4/dns/domainconnect"
+mcborwankar.com.	3600	IN	A	185.230.63.107
+mcborwankar.com.	3600	IN	A	185.230.63.171
+mcborwankar.com.	3600	IN	A	185.230.63.186
+wp.mcborwankar.com.	3600	IN	A	103.14.121.95
+www.mcborwankar.com.	3600	IN	CNAME	cdn3.wixdns.net.
+---- zone transfer attempt (usually refused)
+; Transfer failed.
+---- same names via 1.1.1.1 and 8.8.8.8 (what visitors see)
+  @1.1.1.1 mcborwankar.com A: 185.230.63.107 185.230.63.171 185.230.63.186 
+  @1.1.1.1 www.mcborwankar.com A: cdn3.wixdns.net. cfd.wixdns.net. 162.159.143.12 172.66.3.8 
+  @1.1.1.1 mail.mcborwankar.com A: 
+  @1.1.1.1 wp.mcborwankar.com A: 103.14.121.95 
+  @8.8.8.8 mcborwankar.com A: 185.230.63.186 185.230.63.171 185.230.63.107 
+  @8.8.8.8 www.mcborwankar.com A: cdn3.wixdns.net. cfd.wixdns.net. 162.159.143.12 172.66.3.8 
+  @8.8.8.8 mail.mcborwankar.com A: 
+  @8.8.8.8 wp.mcborwankar.com A: 103.14.121.95 
+---- HTTP
+  https://mcborwankar.com -> 301 https://www.mcborwankar.com/ ip=185.230.63.186
+     cert: subject=CN=mcborwankar.com notAfter=Feb 14 21:47:40 2027 GMT X509v3 Subject Alternative Name:      DNS:mcborwankar.com, DNS:www.mcborwankar.com 
+  https://www.mcborwankar.com -> 200  ip=172.66.3.8
+     cert: subject=CN=mcborwankar.com notAfter=Feb 14 21:47:40 2027 GMT X509v3 Subject Alternative Name:      DNS:mcborwankar.com, DNS:www.mcborwankar.com 
+  https://wp.mcborwankar.com -> 000  ip=
+     cert: subject=CN=777servers.com notAfter=May 17 02:29:26 2022 GMT X509v3 Subject Alternative Name:      DNS:777servers.com, DNS:mail.777servers.com, DNS:www.777servers.com, DNS:cpanel.777servers.com, DNS:webmail.777servers.com, DNS:webdisk.777servers.com, DNS:cpcontacts.777servers.com, DNS:cpcalendars.777servers.com 
+  https://mail.mcborwankar.com -> 000  ip=
+
+  https://webmail.mcborwankar.com -> 000  ip=
+
+  https://cpanel.mcborwankar.com -> 000  ip=
+
+  server header: location: https://www.mcborwankar.com/  server: Pepyaka  
+---- mail ports on MX hosts
+
+################ references to 'dictummedia'
