@@ -94,17 +94,21 @@ golive)
       echo "$H: CNAME to $TARGET (proxied) created"
     fi
   done
-  RULE=$(jq -nc --arg d "$D" '{ref:"www_to_root",description:"Redirect from WWW to root",
-    expression:("(http.host eq \"www."+$d+"\")"),action:"redirect",
+  # One 301 between www and the root: MAIN_WWW=true in site.env keeps www as the main address
+  if [ -f "sites/$SITE/site.env" ] && grep -q '^MAIN_WWW=true$' "sites/$SITE/site.env"; then
+    FROM="$D"; TO="www.$D"; REF=root_to_www; DESC="Redirect from root to WWW"
+  else FROM="www.$D"; TO="$D"; REF=www_to_root; DESC="Redirect from WWW to root"; fi
+  RULE=$(jq -nc --arg f "$FROM" --arg t "$TO" --arg r "$REF" --arg n "$DESC" '{ref:$r,description:$n,
+    expression:("(http.host eq \""+$f+"\")"),action:"redirect",
     action_parameters:{from_value:{status_code:301,preserve_query_string:true,
-      target_url:{expression:("concat(\"https://"+$d+"\", http.request.uri.path)")}}}}')
+      target_url:{expression:("concat(\"https://"+$t+"\", http.request.uri.path)")}}}}')
   if EP=$(cf GET "/zones/$Z/rulesets/phases/http_request_dynamic_redirect/entrypoint" 2>/dev/null); then
-    if jq -e --arg d "$D" '.result.rules[]?|select(.ref=="www_to_root" or (.expression|contains("www."+$d)))' <<<"$EP" >/dev/null; then
-      echo "www redirect rule already there"
-    else cf POST "/zones/$Z/rulesets/$(jq -r .result.id <<<"$EP")/rules" "$RULE" >/dev/null; echo "www -> root 301 rule added"; fi
+    if jq -e --arg r "$REF" --arg e "(http.host eq \"$FROM\")" '.result.rules[]?|select(.ref==$r or .expression==$e)' <<<"$EP" >/dev/null; then
+      echo "$FROM redirect rule already there"
+    else cf POST "/zones/$Z/rulesets/$(jq -r .result.id <<<"$EP")/rules" "$RULE" >/dev/null; echo "$FROM -> $TO 301 rule added"; fi
   else
     cf PUT "/zones/$Z/rulesets/phases/http_request_dynamic_redirect/entrypoint" "$(jq -nc --argjson r "$RULE" '{rules:[$r]}')" >/dev/null
-    echo "www -> root 301 rule created"
+    echo "$FROM -> $TO 301 rule created"
   fi
   # Cloudflare does not pass cPanel's CalDAV/CardDAV ports, so the apex SRVs must name mail.<domain>
   for s in _caldav._tcp _caldavs._tcp _carddav._tcp _carddavs._tcp; do

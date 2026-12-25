@@ -1,0 +1,6 @@
+# Every hostname in the mcborwankar.com zone on its current (Wix) nameservers, 25 Dec 2026.
+# Used by dns-compare.yml and migrate.yml (zone). No mail records exist.
+mcborwankar.com
+www.mcborwankar.com
+m.mcborwankar.com
+wp.mcborwankar.com
