@@ -1,6 +1,6 @@
 # SITE_CONFIG: prenupindia.com
 
-Last updated 25 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: `HISTORY.md`.
+Last updated 26 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: `HISTORY.md`.
 
 ## Setup
 | Item | Value |
@@ -41,7 +41,7 @@ Never publish drafts 9536, 9541, 9545, 9555, 9558, 9565, 9740 or 9780.
 
 ## Templates
 - Menus are HTML widgets in header template 1569, with links and prices typed in. A reworded FAQ question that a menu links to needs its link updated too.
-- Footers are HFE templates (UAE > Header & Footer Builder), all with "Enable for Elementor Canvas" on: Footer Grey (7890) on all pages except Contact, Teej Package and backup page 9262; Footer White (7884) on all posts; Footer Contact Page (9450) on Contact only.
+- The footer is one HFE template (UAE > Header & Footer Builder): Sitewide Footer (9870), which includes the package cards. The older footers (7890, 7884, 9450, 9504) are drafts.
 - New pages and posts need no footer sections of their own.
 - Copyright: "Copyright © 2024 - [hfe_current_year] Prenup India. All rights reserved." `yearly-rebuild.yml` redeploys at 00:05 IST every 1 January.
 
