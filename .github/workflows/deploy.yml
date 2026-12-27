@@ -258,6 +258,13 @@ jobs:
           IN_BUILD_ARGS: ${{ inputs.build_args }}
         run: |
           sleep 60
+          # A newer request may be waiting for this run to end. It exports the latest content anyway, and
+          # starting another run would cancel it, so leave it to that one.
+          waiting=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?status=pending" --jq .total_count)
+          if [ "$waiting" != "0" ]; then
+            echo "Another export is already waiting, so no retry was started." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/dispatches" -f ref="$GITHUB_REF_NAME" \
             -f "inputs[site]=$SITE" -f "inputs[source]=$IN_SOURCE" -f "inputs[target]=$IN_TARGET" \
             -f "inputs[noindex]=$IN_NOINDEX" -f "inputs[preview]=$IN_PREVIEW" -f "inputs[build_args]=$IN_BUILD_ARGS" \
