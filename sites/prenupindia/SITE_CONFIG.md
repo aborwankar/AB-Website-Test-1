@@ -9,6 +9,7 @@ Last updated 27 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: 
 | Edited in | WordPress + Elementor at wp.prenupindia.com |
 | Build | `deploy.yml` runs `scripts/mirror.py` (settings in `sites/prenupindia/site.env`, `LIVE=true`) |
 | Publish | Publishing in WordPress triggers the WPCode deploy snippet, live ~5 min later |
+| Publish checks | A publish stops, and the live site stays as it is, when a page lacks its styles or the footer's card styles. A failed export is retried by itself: at most 3 attempts, none when a newer export is waiting (`try-again` job in `deploy.yml`) |
 | Per-site files | `sites/prenupindia/` (redirects, robots, `_routes.json`, `functions/`), `wordpress/prenupindia/` |
 
 LiteSpeed Cache is off; the build does its work (`BUILD_ARGS` in `site.env`: merged stylesheet, deferred scripts, no emoji script).
@@ -27,6 +28,7 @@ Must stay on:
 - 9380 "Hero image preload at top of head (front page) - By Claude" (also prints the viewport tag first, so phones load only the phone image)
 - 10059 "One meta description per page - By Claude"
 - 10062 "Home page schema: package prices, no site search - By Claude" (holds the Shagun and Aashirwad prices: update them here when prices change)
+- 10064 "Load off-screen images only when needed - By Claude" (adds lazy loading to Elementor images, except the menu logo and images that already set their loading)
 - 9402 "Web3Forms for static site - By Claude"
 - 9403 deploy trigger
 - 9405 disclaimer popup

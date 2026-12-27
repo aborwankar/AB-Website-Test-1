@@ -163,6 +163,22 @@ jobs:
           fi
           echo "Every page has its styles."
 
+      - name: Require the footer's styles on every page (prenupindia)
+        if: env.SITE == 'prenupindia'
+        run: |
+          # Elementor sometimes leaves out the image-box styles of the footer's package cards (Sitewide Footer 9870):
+          # the cards then stack and their titles turn pink. No stylesheet link is broken, so the step above passes.
+          missing=$( {
+            python3 -I scripts/require_css.py site 'elementor elementor-9870' 'elementor-post-9870-css' '.elementor-9870 .elementor-element'
+            python3 -I scripts/require_css.py site 'elementor elementor-9870' 'widget-image-box-css' '.elementor-widget-image-box .elementor-image-box-content'
+          } | sort -u)
+          if [ -n "$missing" ]; then
+            echo "$missing"
+            echo "::error title=Site not updated::The pages above lack styles for the footer, so the current site stays as it is. If it keeps happening, clear Elementor's cache in WordPress (Elementor > Tools) and run this workflow again."
+            exit 1
+          fi
+          echo "Every page has its footer styles."
+
       - name: Note that the export is complete
         id: exported
         run: echo "ok=yes" >> "$GITHUB_OUTPUT"
