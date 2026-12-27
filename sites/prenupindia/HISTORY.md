@@ -9,6 +9,8 @@ Closed (no open actions): PageSpeed, LiteSpeed and critical CSS, including the 1
 - 10059 (new): Hello Elementor's second meta description switched off; Rank Math's stays. Undo: switch 10059 off.
 - 10062 (new): package prices added to the home page schema; SearchAction removed, as the static site has no search. Undo: switch 10062 off.
 - Home page (49): empty H6 removed, "Who Should Get a Prenup?" is now bold text, 18 links point straight at their final addresses. Undo: revision 10061.
+- Home page FAQ schema now comes from the visible accordion (Elementor's FAQ Schema setting). Snippet 9401 switched off and the hidden schema widget 92aefc2 removed. Undo: switch 9401 on and turn the setting off, or restore revision 10063.
+- Popup opens at its heading with both buttons always visible (`pi-disclaimer.js`, 9405 loads `?v=3`); logo PNG served as WebP through `EXTRA_REPLACES` (PR 81).
 - Alt text added to images 503, 504, 505 and 6556. Teej (1491) Rank Math description reworded.
 
 ## Changes made 18 Dec 2026
