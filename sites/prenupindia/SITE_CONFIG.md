@@ -1,6 +1,6 @@
 # SITE_CONFIG: prenupindia.com
 
-Last updated 26 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: `HISTORY.md`.
+Last updated 27 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: `HISTORY.md`.
 
 ## Setup
 | Item | Value |
@@ -36,8 +36,25 @@ Must stay on:
 - 9746 "PI Blog Post Features (index, date, share, spacing) - By Claude"
 - 9785 "PI FAQ Page (open in place, search, FAQPage data) - By Claude"
 - 9786 "PI FAQ Page Extras (popular, partner, next step, related) - By Claude"
+- 9996 "PI Sign-Up Forms (replaces Google Forms) - By Claude"
 
 Never publish drafts 9536, 9541, 9545, 9555, 9558, 9565, 9740 or 9780.
+
+## Sign-up pages
+| Page | WordPress ID | Address |
+|---|---|---|
+| Aashirwad | 5784 | /aashirwad-signup/ |
+| Shagun | 5804 | /shagun-signup/ |
+| Teej | 5826 | /teej-signup/ |
+| Postnup | 8754 | /postnup-signup/ |
+| Gift | 5430 | /gift-signup/ |
+| NRI | 10002 | /nri-signup/ |
+
+- Form: snippet 9996, shortcode `[pi_signup package="aashirwad"]`. Titles, package cards and "What happens next" are Elementor widgets. Teej's black and gold styles are HTML widget `b74d92c` on page 5826.
+- Codes: Cloudflare Worker `pni-signup` (pni-signup.aborwankar.workers.dev), D1 `pni-signup`, emails through Resend (secret held in Cloudflare). Source is in Cloudflare only.
+- Confirmed sign-ups go to hello@prenupindia.com and to WordPress Enquiries (snippet 9569, every 5 min).
+- Field names in the snippet and the Worker must match. The Worker requires "Date of marriage" (except Gift) and two different partner emails.
+- After editing 9996: clear the cache for the six pages, then check that a `deploy.yml` run started.
 
 ## Templates
 - Menus are HTML widgets in header template 1569, with links and prices typed in. A reworded FAQ question that a menu links to needs its link updated too.
