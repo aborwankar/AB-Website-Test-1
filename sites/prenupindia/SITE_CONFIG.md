@@ -58,8 +58,21 @@ Never publish drafts 9536, 9541, 9545, 9555, 9558, 9565, 9740 or 9780.
 - Form: snippet 9996, shortcode `[pi_signup package="aashirwad"]`. Titles, package cards and "What happens next" are Elementor widgets. Teej's black and gold styles are HTML widget `b74d92c` on page 5826.
 - Codes: Cloudflare Worker `pni-signup` (pni-signup.aborwankar.workers.dev), D1 `pni-signup`, emails through Resend (secret held in Cloudflare). Source is in Cloudflare only.
 - Confirmed sign-ups go to hello@prenupindia.com and to WordPress Enquiries (snippet 9569, every 5 min).
+- They are also saved in D1 `pni-signup`, table `signups` (never delete), and listed on the "Website sign-ups" tab of /admin (see Couple forms). Delete there only hides an entry; it can be restored.
 - Field names in the snippet and the Worker must match. The Worker requires "Date of marriage" (except Gift) and two different partner emails.
-- After editing 9996: clear the cache for the six pages, then check that a `deploy.yml` run started.
+- After editing 9996: clear the cache for the six pages, wait for any `deploy.yml` run to finish (clearing during a run can fail it), and start one only if none succeeded.
+
+## Couple forms (welcome.prenupindia.com)
+- Cloudflare Worker `prenup-welcome-form`, D1 `prenup-form-db`: /bride, /groom, /admin (with /admin/call). Behind Cloudflare Access. The old workers.dev address is off.
+- /admin shows couple progress, Zoom calls and website sign-ups (read from D1 `pni-signup` through binding `SIGNUPS`). There is no partner-facing progress view.
+- Source and rollback copies (D1 asset rows) are in Cloudflare only.
+- Never delete form answers, drafts or uploads. Unfinished forms are deleted only by the owner, by hand.
+
+## WhatsApp codes (built, off)
+- The visitor sends a prefilled WhatsApp message, and `pni-signup` checks the sender against the form's mobile. Email codes stay.
+- Off until there is a spare number: Worker `WA_ON=false`, `WA_TO` empty, snippet 10067 inactive.
+- Never move the existing business WhatsApp number to Meta's Cloud API: it has live chats.
+- To switch on: register the spare number, set `WA_TO` and `WA_ON=true`, activate 10067, clear the six pages' cache, publish the Meta app, test with `?wa=1`.
 
 ## Templates
 - Menus are HTML widgets in header template 1569, with links and prices typed in. A reworded FAQ question that a menu links to needs its link updated too.
