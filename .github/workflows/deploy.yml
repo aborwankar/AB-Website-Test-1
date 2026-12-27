@@ -22,6 +22,9 @@ on:
       build_args:
         description: "Override: the site's BUILD_ARGS (mirror.py options); none = no options (blank = site default)"
         default: ""
+      attempt:
+        description: "Set by the automatic retry; leave at 1"
+        default: "1"
   # Triggered by WordPress when you publish or update content.
   # client_payload.site picks the site; a publish without it fails (no silent fallback).
   repository_dispatch:
@@ -37,6 +40,8 @@ jobs:
   export-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      exported: ${{ steps.exported.outputs.ok }}
     steps:
       - uses: actions/checkout@v4
 
@@ -158,6 +163,10 @@ jobs:
           fi
           echo "Every page has its styles."
 
+      - name: Note that the export is complete
+        id: exported
+        run: echo "ok=yes" >> "$GITHUB_OUTPUT"
+
       - name: Require a real 404 page (dictummedia)
         if: env.SITE == 'dictummedia'
         run: |
@@ -222,6 +231,38 @@ jobs:
             sleep 10
           done
           echo "::error::$url did not answer with the stub"; exit 1
+
+  # The export fails now and then because the host answers this runner with its "One moment, please..." page,
+  # or because a save in WordPress cleared Elementor's styles meanwhile. Nothing is deployed then. A new run
+  # gets a new runner, so start one after a short wait: at most 3 attempts in all. Only for the sites listed here.
+  try-again:
+    needs: export-and-deploy
+    if: >-
+      failure() && needs.export-and-deploy.outputs.exported != 'yes'
+      && contains(fromJSON('["prenupindia"]'), inputs.site || github.event.client_payload.site)
+      && contains(fromJSON('["1","2"]'), inputs.attempt || '1')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the export again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ inputs.site || github.event.client_payload.site }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
+          IN_SOURCE: ${{ inputs.source }}
+          IN_TARGET: ${{ inputs.target }}
+          IN_NOINDEX: ${{ inputs.noindex }}
+          IN_PREVIEW: ${{ inputs.preview || 'no' }}
+          IN_BUILD_ARGS: ${{ inputs.build_args }}
+        run: |
+          sleep 60
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/dispatches" -f ref="$GITHUB_REF_NAME" \
+            -f "inputs[site]=$SITE" -f "inputs[source]=$IN_SOURCE" -f "inputs[target]=$IN_TARGET" \
+            -f "inputs[noindex]=$IN_NOINDEX" -f "inputs[preview]=$IN_PREVIEW" -f "inputs[build_args]=$IN_BUILD_ARGS" \
+            -f "inputs[attempt]=$((ATTEMPT + 1))"
+          echo "Attempt $((ATTEMPT + 1)) of 3 started for $SITE." >> "$GITHUB_STEP_SUMMARY"
 
   # Right after every rebuild: compare WordPress with the static copy on the home page, test the
   # forms (mocked) and, on sites that have one, the disclaimer popup.
