@@ -1,4 +1,13 @@
 // WPCode snippet "Hero image preload at top of head (front page)" (PHP, Run Everywhere / Frontend only).
+// Print the viewport tag before the preloads, so phones pick the phone image.
+add_action( 'wp_head', function () {
+	if ( ! is_front_page() ) {
+		return;
+	}
+	echo '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />' . "\n";
+	add_filter( 'elementor/template/viewport_tag', '__return_empty_string' );
+}, 0 );
+
 // Preload the home page hero background image as early as possible.
 // Priority 1 prints it near the top of <head>, before the large inline critical CSS.
 // Phones (Elementor's mobile breakpoint, up to 767px) get the phone crop set as the

@@ -4,6 +4,13 @@ Dated records and replaced wording, moved on 25 Dec 2026. Old entries may be out
 
 Closed (no open actions): PageSpeed, LiteSpeed and critical CSS, including the 17 Jan 2027 reminder.
 
+## Changes made 27 Dec 2026
+- 9380: viewport tag now printed before the hero preloads.
+- 10059 (new): Hello Elementor's second meta description switched off; Rank Math's stays. Undo: switch 10059 off.
+- 10062 (new): package prices added to the home page schema; SearchAction removed, as the static site has no search. Undo: switch 10062 off.
+- Home page (49): empty H6 removed, "Who Should Get a Prenup?" is now bold text, 18 links point straight at their final addresses. Undo: revision 10061.
+- Alt text added to images 503, 504, 505 and 6556. Teej (1491) Rank Math description reworded.
+
 ## Changes made 18 Dec 2026
 - LiteSpeed `optm-js_defer_exc`: removed `jquery.js`, `jquery.min.js` (jQuery core now deferred). Old list: `jquery.js, jquery.min.js, gtm.js, analytics.js`. Undo: put them back under LiteSpeed JS Deferred Excludes.
 - Deactivated ElementsKit Lite and Unlimited Elements on wp. (0 of 39 public pages used them; before/after renders of 10 pages matched). Combined CSS 103.1 KiB -> ~90.5 KiB over the wire. Undo: reactivate in WordPress, then deploy.

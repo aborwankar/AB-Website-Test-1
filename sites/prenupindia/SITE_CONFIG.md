@@ -1,6 +1,6 @@
 # SITE_CONFIG: prenupindia.com
 
-Last updated 26 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: `HISTORY.md`.
+Last updated 27 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. History: `HISTORY.md`.
 
 ## Setup
 | Item | Value |
@@ -24,6 +24,9 @@ Oracle move: see `docs/HOSTING-NOTES.md`.
 
 ## Snippets
 Must stay on:
+- 9380 "Hero image preload at top of head (front page) - By Claude" (also prints the viewport tag first, so phones load only the phone image)
+- 10059 "One meta description per page - By Claude"
+- 10062 "Home page schema: package prices, no site search - By Claude" (holds the Shagun and Aashirwad prices: update them here when prices change)
 - 9402 "Web3Forms for static site - By Claude"
 - 9403 deploy trigger
 - 9405 disclaimer popup
