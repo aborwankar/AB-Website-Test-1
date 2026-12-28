@@ -1,0 +1,1 @@
+# Redirects for indusdictum.com (static site), one per line:  /old-path/  /new-path-or-URL  code

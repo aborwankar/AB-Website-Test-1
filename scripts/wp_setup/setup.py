@@ -2,7 +2,9 @@
 """
 Sets up a new WordPress on the shared cPanel account through its API (no SSH), for a domain
 whose DNS is hosted elsewhere. Creates only new things: refuses if the folder already holds WordPress.
-Env: CPANEL_HOST, CPANEL_USER, CPANEL_TOKEN. Usage: setup.py check|install <hostname> <short-name>
+Env: CPANEL_HOST, CPANEL_USER, CPANEL_TOKEN. Usage: setup.py check|install|repair <hostname> <short-name> [profile]
+  profile  standard (Elementor sites, the default) or news (default block theme, no page builder;
+           permalinks /year/month/day/name/, time zone Asia/Kolkata, search engines not discouraged)
   check    read-only: what exists on the account, and where <hostname> resolves
   install  <hostname> (subdomain of the main domain, else addon domain wp.<domain>) in its own folder outside public_html, database and user,
            WordPress + theme + plugins, wp-config.php, noindex .htaccess, AutoSSL run
@@ -22,15 +24,23 @@ from pathlib import Path
 import requests
 
 PHASE, HOST, SHORT = sys.argv[1], sys.argv[2].lower(), sys.argv[3].lower()
+PROFILE = sys.argv[4] if len(sys.argv) > 4 else "standard"
 if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", HOST) or not re.fullmatch(r"[a-z0-9]{3,10}", SHORT):
     sys.exit("bad hostname; short name must be 3-10 lower-case letters/digits")
 USER = os.environ["CPANEL_USER"]
 BASE = f"https://{os.environ['CPANEL_HOST']}:2083"
 S = requests.Session()
 S.headers["Authorization"] = f"cpanel {USER}:{os.environ['CPANEL_TOKEN']}"
-THEME = "hello-elementor"
-PLUGINS = ["elementor", "header-footer-elementor", "insert-headers-and-footers", "seo-by-rank-math",
-           "updraftplus", "webp-uploads", "easy-mcp-ai"]
+# theme None: whichever theme the downloaded WordPress names as its default
+PROFILES = {
+    "standard": ("hello-elementor", ["elementor", "header-footer-elementor", "insert-headers-and-footers",
+                                     "seo-by-rank-math", "updraftplus", "webp-uploads", "easy-mcp-ai"]),
+    "news": (None, ["wordpress-importer", "insert-headers-and-footers", "seo-by-rank-math",
+                    "updraftplus", "easy-mcp-ai"]),
+}
+if PROFILE not in PROFILES:
+    sys.exit("profile must be " + " or ".join(PROFILES))
+THEME, PLUGINS = PROFILES[PROFILE]
 DB = f"{USER[:8]}_{SHORT}"
 
 
@@ -176,14 +186,27 @@ def package(config=None):
     print("Downloading from wordpress.org")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as out:
-        add(out, fetch("https://wordpress.org/latest.zip"), "", "wordpress/",
-            ("wp-content/plugins/", "wp-content/themes/"))
-        add(out, fetch(download_link("theme", THEME)), "wp-content/themes/")
+        core = fetch("https://wordpress.org/latest.zip")
+        add(out, core, "", "wordpress/", ("wp-content/plugins/", "wp-content/themes/"))
+        theme = THEME
+        if not theme:
+            found = re.search(r"'WP_DEFAULT_THEME',\s*'([a-z0-9-]+)'",
+                              core.read("wordpress/wp-includes/default-constants.php").decode())
+            if not found:
+                sys.exit("WordPress names no default theme; nothing changed")
+            theme = found.group(1)
+        add(out, fetch(download_link("theme", theme)), "wp-content/themes/")
         for slug in PLUGINS:
             add(out, fetch(download_link("plugin", slug)), "wp-content/plugins/")
         for d in ("wp-content/plugins/", "wp-content/themes/"):
             put(out, d + "index.php", "<?php // Silence is golden.\n")
-        put(out, "wp-content/mu-plugins/ab-first-run.php", (Path(__file__).parent / "ab-first-run.php").read_text())
+        first_run = (Path(__file__).parent / "ab-first-run.php").read_text()
+        marks = {"$profile = 'standard';": f"$profile = '{PROFILE}';", "$theme   = 'hello-elementor';": f"$theme   = '{theme}';"}
+        for old, new in marks.items():
+            if first_run.count(old) != 1:
+                sys.exit(f"ab-first-run.php lacks the line {old}")
+            first_run = first_run.replace(old, new)
+        put(out, "wp-content/mu-plugins/ab-first-run.php", first_run)
         put(out, ".htaccess", HTACCESS)
         if config:
             put(out, "wp-config.php", config, 0o600)

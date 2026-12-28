@@ -1,0 +1,6 @@
+# robots.txt for the static indusdictum.com (replaces the one WordPress/Rank Math serves).
+User-agent: *
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+Sitemap: https://indusdictum.com/sitemap_index.xml
