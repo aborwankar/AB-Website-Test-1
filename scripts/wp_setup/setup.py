@@ -93,6 +93,10 @@ def files_in(path):
 
 def status():
     root = docroot()
+    try:
+        print("inodes used:", uapi("Quota", "get_quota_info").get("inodes_used"))
+    except RuntimeError as e:
+        print(f"inodes not readable: {e}")
     print(f"{HOST} on cPanel:", f"yes, folder {root}" if root else "not yet")
     print(f"database {DB}:", "exists" if DB in names(uapi("Mysql", "list_databases"), "database") else "not yet")
     if root:
@@ -101,6 +105,16 @@ def status():
         print(f"{HOST} resolves to", socket.gethostbyname(HOST))
     except OSError:
         print(f"{HOST} does not resolve yet (add the A record)")
+    if root:
+        # Why AutoSSL could not issue a certificate (domain names and reasons only)
+        try:
+            rows = uapi("SSL", "get_autossl_problems") or []
+            mine = [r for r in rows if HOST in str(r.get("domain", ""))]
+            for r in mine:
+                print(f"AutoSSL: {r.get('domain')} ({r.get('time')}): {r.get('problem')}")
+            print(f"AutoSSL problems listed for {HOST} names: {len(mine)}")
+        except RuntimeError as e:
+            print(f"AutoSSL problems not readable: {e}")
 
 
 def fetch(url):
