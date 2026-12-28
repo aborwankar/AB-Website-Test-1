@@ -88,7 +88,7 @@ main>h1,.id-wrap>.wp-block-query-title,main>.id-lab,.wp-block-term-description,.
 .id-lead-pic{margin-block:0 22px}.id-lead-pic img{width:100%;display:block}
 figcaption,.wp-element-caption,.wp-caption-text{font-size:13px;color:var(--id-mute);margin-top:6px}
 .id-tools{display:flex;gap:6px;overflow-x:auto;border-block:1px solid var(--id-line);padding:8px 0;margin:16px 0;white-space:nowrap}
-@media (min-width:900px){.id-tools{flex-wrap:wrap}}
+@media (min-width:900px){.id-tools{flex-wrap:wrap;gap:4px}.id-tools button,.id-tools a{padding:6px 7px}}
 .id-byline{margin-bottom:4px}
 .id-note{border-left:4px solid var(--id-pink);background:var(--id-tint);padding:10px 14px;font-size:14px;margin:16px 0}
 .id-key{border-block:2px solid var(--id-ink);padding:12px 0;margin:18px 0;font-size:.95em}.id-key ul{padding-left:20px;margin:6px 0 0}
