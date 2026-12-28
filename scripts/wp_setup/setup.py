@@ -93,6 +93,10 @@ def files_in(path):
 
 def status():
     root = docroot()
+    try:
+        print("inodes used:", uapi("Quota", "get_quota_info").get("inodes_used"))
+    except RuntimeError as e:
+        print(f"inodes not readable: {e}")
     print(f"{HOST} on cPanel:", f"yes, folder {root}" if root else "not yet")
     print(f"database {DB}:", "exists" if DB in names(uapi("Mysql", "list_databases"), "database") else "not yet")
     if root:
