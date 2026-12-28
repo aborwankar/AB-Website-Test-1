@@ -1,0 +1,3 @@
+# Extra pages or files the exporter should always fetch, one per line.
+/page-sitemap.xml
+/post-sitemap.xml
