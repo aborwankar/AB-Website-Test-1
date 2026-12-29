@@ -6,7 +6,7 @@ Env: CPANEL_HOST, CPANEL_USER, CPANEL_TOKEN. Usage: setup.py check|install|repai
   profile  standard (Elementor sites, the default) or news (default block theme, no page builder;
            permalinks /year/month/day/name/, time zone Asia/Kolkata, search engines not discouraged)
   check    read-only: what exists on the account, and where <hostname> resolves
-  install  <hostname> (subdomain of the main domain, else addon domain wp.<domain>) in its own folder outside public_html, database and user,
+  install  <hostname> (subdomain of a domain already on the account, else addon domain wp.<domain>) in its own folder outside public_html, database and user,
            WordPress + theme + plugins, wp-config.php, noindex .htaccess, AutoSSL run
 The database password and salts are generated here and go only into wp-config.php; never printed.
 The WordPress admin account is NOT created: the owner does that at https://<hostname>/wp-admin/install.php.
@@ -83,6 +83,11 @@ def docroot():
     return info["documentroot"].rstrip("/")
 
 
+def account_domains():
+    doms = uapi("DomainInfo", "list_domains")
+    return [doms.get("main_domain")] + (doms.get("addon_domains") or []) + (doms.get("parked_domains") or [])
+
+
 def names(rows, key):
     return [x.get(key) if isinstance(x, dict) else x for x in rows or []]
 
@@ -98,6 +103,8 @@ def status():
     except RuntimeError as e:
         print(f"inodes not readable: {e}")
     print(f"{HOST} on cPanel:", f"yes, folder {root}" if root else "not yet")
+    parent = HOST.split(".", 1)[1]
+    print(f"{parent} on cPanel:", "yes" if parent in account_domains() else "no")
     print(f"database {DB}:", "exists" if DB in names(uapi("Mysql", "list_databases"), "database") else "not yet")
     if root:
         print("WordPress files:", "present" if "wp-load.php" in files_in(root) else "none")
@@ -264,8 +271,10 @@ def install():
     if not root:
         main = uapi("DomainInfo", "list_domains")["main_domain"]
         label, parent = HOST.split(".", 1)
-        if parent == main:  # temporary address: a subdomain of the account's own main domain
-            uapi("SubDomain", "addsubdomain", domain=label, rootdomain=main, dir=HOST)
+        # The parent domain is already on the account (main, addon or parked): a subdomain of it, so
+        # its nameservers can stay where they are
+        if parent in account_domains():
+            uapi("SubDomain", "addsubdomain", domain=label, rootdomain=parent, dir=HOST)
         elif label == "wp":
             api2("AddonDomain", "addaddondomain", newdomain=HOST, subdomain=SHORT, dir=HOST)
         else:
