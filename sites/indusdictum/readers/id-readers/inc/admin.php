@@ -137,7 +137,7 @@ add_action( 'admin_post_idr_do', function () {
 		foreach ( $ids as $id ) {
 			clean_post_cache( (int) $id );
 		}
-		update_option( 'idr_threads', array_values( array_unique( array_merge( (array) get_option( 'idr_threads', array() ), array_map( 'intval', $ids ) ) ) ), false );
+		update_option( 'idr_threads', array_values( array_unique( array_merge( (array) get_option( 'idr_threads', array() ), array_map( 'intval', array_intersect( $ids, $wpdb->get_col( "SELECT DISTINCT comment_post_ID FROM $wpdb->comments WHERE comment_approved = '1' AND comment_type = 'comment'" ) ) ) ) ) ), false );
 	}
 	idr_tick();
 	wp_safe_redirect( admin_url( 'options-general.php?page=id-readers' ) );

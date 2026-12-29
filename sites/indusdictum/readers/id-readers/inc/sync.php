@@ -171,7 +171,7 @@ add_action( 'shutdown', function () {
 }, 1 );
 function idr_push_queue( $only = null ) {
 	$queue = (array) get_option( 'idr_threads', array() );
-	foreach ( array_slice( $only ? $only : $queue, 0, 25 ) as $post_id ) {
+	foreach ( array_slice( $only ? $only : $queue, 0, 15 ) as $post_id ) {
 		if ( ! idr_call( '/wp/thread', idr_thread( (int) $post_id ) ) ) {
 			break;
 		}
