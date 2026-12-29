@@ -46,6 +46,11 @@ async function mail(env, to, subject, lines, link) {
     method: "POST", headers: { "api-key": env.BREVO_KEY, "content-type": "application/json" },
     body: JSON.stringify({ sender: { name: "Indus Dictum", email: env.FROM }, to: [{ email: to }], subject, htmlContent: html }),
   });
+  const out = (await r.text()).slice(0, 300);
+  await env.DB.batch([
+    q(env, "DELETE FROM maillog WHERE at < ?", Date.now() - 7 * DAY),
+    q(env, "INSERT INTO maillog (at, kind, status, out) VALUES (?, ?, ?, ?)", Date.now(), subject.replace(/^\d+ /, "Code: "), r.status, out),
+  ]);
   if (!r.ok) throw new Fail("The mail couldn’t be sent. Please try again later.", 502);
 }
 async function hold(env, kind, data) {
