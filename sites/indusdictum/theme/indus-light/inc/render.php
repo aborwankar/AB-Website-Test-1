@@ -35,8 +35,11 @@ function id_story_ids( $a, &$used ) {
 	switch ( $a['source'] ) {
 		case 'lead':
 			$ids = get_posts( $base + array( 'meta_key' => 'id_lead', 'meta_value' => '1' ) );
-			if ( ! $ids ) {
-				$ids = array_slice( array_reverse( (array) get_option( 'sticky_posts' ) ), 0, 1 );
+			$sticky = array_map( 'intval', (array) get_option( 'sticky_posts' ) );
+			if ( ! $ids && $sticky ) {
+				// nothing ticked: the newest sticky article that is not a cartoon
+				$cartoons = get_category_by_slug( 'comic-strip' );
+				$ids      = get_posts( $base + array( 'post__in' => $sticky, 'category__not_in' => $cartoons ? array( $cartoons->term_id ) : array() ) );
 			}
 			return $ids ? $ids : get_posts( $base );
 		case 'picks':
