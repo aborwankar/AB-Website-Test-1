@@ -1,0 +1,6 @@
+# robots.txt for the static dictumnews.com (replaces the one WordPress/Rank Math serves).
+User-agent: *
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+Sitemap: https://dictumnews.com/sitemap_index.xml
