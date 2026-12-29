@@ -180,7 +180,7 @@ def wp_config():
 
 HTACCESS = """# noindex: this is the editing copy of the site
 <IfModule mod_headers.c>
-Header set X-Robots-Tag "noindex, nofollow"
+Header always set X-Robots-Tag "noindex, nofollow"
 </IfModule>
 <IfModule mod_rewrite.c>
 RewriteEngine On
