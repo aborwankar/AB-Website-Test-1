@@ -1,0 +1,200 @@
+{
+ "$schema": "https://schemas.wp.org/trunk/theme.json",
+ "version": 3,
+ "settings": {
+  "appearanceTools": true,
+  "layout": {
+   "contentSize": "720px",
+   "wideSize": "1200px"
+  },
+  "color": {
+   "defaultPalette": false,
+   "defaultGradients": false,
+   "palette": [
+    {
+     "slug": "base",
+     "name": "Paper",
+     "color": "#fbfaf8"
+    },
+    {
+     "slug": "contrast",
+     "name": "Ink",
+     "color": "#141312"
+    },
+    {
+     "slug": "muted",
+     "name": "Grey text",
+     "color": "#6b6762"
+    },
+    {
+     "slug": "line",
+     "name": "Rule",
+     "color": "#dedad4"
+    },
+    {
+     "slug": "tint",
+     "name": "Tint",
+     "color": "#f1eee9"
+    },
+    {
+     "slug": "accent",
+     "name": "Crimson",
+     "color": "#c4124a"
+    }
+   ]
+  },
+  "typography": {
+   "fluid": false,
+   "defaultFontSizes": false,
+   "fontFamilies": [
+    {
+     "slug": "serif",
+     "name": "Text",
+     "fontFamily": "Georgia,'Times New Roman',serif"
+    },
+    {
+     "slug": "slab",
+     "name": "Headlines",
+     "fontFamily": "'Zilla Slab',Rockwell,Georgia,serif",
+     "fontFace": [
+      {
+       "fontFamily": "Zilla Slab",
+       "fontWeight": "600",
+       "fontStyle": "normal",
+       "fontDisplay": "swap",
+       "src": [
+        "file:./assets/fonts/zilla-600.woff2"
+       ]
+      },
+      {
+       "fontFamily": "Zilla Slab",
+       "fontWeight": "700",
+       "fontStyle": "normal",
+       "fontDisplay": "swap",
+       "src": [
+        "file:./assets/fonts/zilla-700.woff2"
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "ui",
+     "name": "Labels",
+     "fontFamily": "system-ui,-apple-system,'Segoe UI',sans-serif"
+    }
+   ],
+   "fontSizes": [
+    {
+     "slug": "small",
+     "name": "Small",
+     "size": "13px"
+    },
+    {
+     "slug": "medium",
+     "name": "Text",
+     "size": "18px"
+    },
+    {
+     "slug": "large",
+     "name": "Heading",
+     "size": "22px"
+    },
+    {
+     "slug": "x-large",
+     "name": "Headline",
+     "size": "32px"
+    },
+    {
+     "slug": "xx-large",
+     "name": "Lead",
+     "size": "46px"
+    }
+   ]
+  },
+  "useRootPaddingAwareAlignments": true
+ },
+ "styles": {
+  "color": {
+   "background": "var(--wp--preset--color--base)",
+   "text": "var(--wp--preset--color--contrast)"
+  },
+  "typography": {
+   "fontFamily": "var(--wp--preset--font-family--serif)",
+   "fontSize": "16px",
+   "lineHeight": "1.55"
+  },
+  "spacing": {
+   "blockGap": "0px",
+   "padding": {
+    "left": "16px",
+    "right": "16px"
+   }
+  },
+  "elements": {
+   "heading": {
+    "typography": {
+     "fontFamily": "var(--wp--preset--font-family--slab)",
+     "fontWeight": "700",
+     "lineHeight": "1.18"
+    }
+   },
+   "link": {
+    "color": {
+     "text": "var(--wp--preset--color--contrast)"
+    },
+    "typography": {
+     "textDecoration": "none"
+    }
+   }
+  }
+ },
+ "customTemplates": [
+  {
+   "name": "page-trust",
+   "title": "Trust page",
+   "postTypes": [
+    "page"
+   ]
+  },
+  {
+   "name": "page-live",
+   "title": "Live blogs list",
+   "postTypes": [
+    "page"
+   ]
+  },
+  {
+   "name": "page-saved",
+   "title": "Saved articles",
+   "postTypes": [
+    "page"
+   ]
+  },
+  {
+   "name": "page-archive",
+   "title": "Archive by month",
+   "postTypes": [
+    "page"
+   ]
+  },
+  {
+   "name": "single-live",
+   "title": "Live blog",
+   "postTypes": [
+    "post"
+   ]
+  }
+ ],
+ "templateParts": [
+  {
+   "name": "header",
+   "title": "Header",
+   "area": "header"
+  },
+  {
+   "name": "footer",
+   "title": "Footer",
+   "area": "footer"
+  }
+ ]
+}
