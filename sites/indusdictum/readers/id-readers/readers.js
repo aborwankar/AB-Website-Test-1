@@ -180,6 +180,37 @@ function comments() {
 }
 if (box) comments();
 
+/* ---------- Polls ---------- */
+Array.prototype.forEach.call(document.querySelectorAll('.idr-poll'), function (el) {
+	var id = el.getAttribute('data-poll'), closes = +el.getAttribute('data-closes'), day = el.getAttribute('data-day');
+	var area = $('.idr-a', el), note = $('.idr-n', el), buttons = area.querySelectorAll('button');
+	var texts = Array.prototype.map.call(buttons, function (b) { return b.textContent; });
+	var mine = store.get('poll-' + id), shut = closes && Date.now() > closes;
+	function results(r) {
+		var total = r.counts.reduce(function (a, b) { return a + b; }, 0);
+		area.textContent = '';
+		texts.forEach(function (t, i) {
+			var pc = total ? Math.round(100 * r.counts[i] / total) : 0;
+			area.append(h('div', { class: 'idr-r' + (mine === i ? ' me' : '') }, h('i', { style: 'width:' + pc + '%' }),
+				h('span', {}, t + (mine === i ? ' ✓' : '')), h('span', {}, pc + '%')));
+		});
+		note.textContent = total + (total === 1 ? ' vote' : ' votes') + (day ? (r.open ? ' · Closes ' : ' · Closed ') + day : '');
+	}
+	function fail(e) { note.textContent = e.message; }
+	if (mine !== null || shut) { call('/poll?id=' + id).then(results).catch(fail); return; }
+	Array.prototype.forEach.call(buttons, function (b, i) {
+		b.disabled = false;
+		b.addEventListener('click', function () {
+			var browser = store.get('browser') || String(Math.random()).slice(2) + Date.now();
+			store.set('browser', browser);
+			Array.prototype.forEach.call(buttons, function (x) { x.disabled = true; });
+			call('/vote', { poll: id, choice: i, browser: browser }).then(function (r) {
+				mine = i; store.set('poll-' + id, i); results(r);
+			}).catch(function (e) { fail(e); Array.prototype.forEach.call(buttons, function (x) { x.disabled = false; }); });
+		});
+	});
+});
+
 /* ---------- Forms and newsletter ---------- */
 var forms = document.querySelectorAll('.idr-f');
 if (forms.length) call('/thread?post=0').catch(function () { return {}; }).then(function (cfg) {
