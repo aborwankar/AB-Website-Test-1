@@ -615,6 +615,12 @@ class Exporter:
             if fam:
                 families.setdefault(fam, []).append((url, name))
         for fam, pages in families.items():
+            # Tags are many and short, and an article's page lists its tags: no need to look at one
+            # unless a changed article names it or it shows an article that was edited or removed
+            if fam.startswith("/tag/"):
+                if fam in listed or any(self.links_to(self.kept_body(n) or b"", self.stale) for _, n in pages):
+                    self.dirty.add(fam)
+                continue
             first = next((n for u, n in pages if urllib.parse.urlsplit(u).path == fam), None)
             url = self.source + fam
             answer = self.fetch_page(url)
@@ -636,7 +642,8 @@ class Exporter:
             return None
         fam = self.archive_of(url)
         if fam:
-            if fam in self.dirty or urllib.parse.urlsplit(url).path == fam:
+            first = urllib.parse.urlsplit(url).path == fam
+            if fam in self.dirty or (first and not fam.startswith("/tag/")):
                 return None
         elif url not in self.articles or url in self.stale:
             return None
