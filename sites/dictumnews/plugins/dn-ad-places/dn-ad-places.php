@@ -2,7 +2,7 @@
 /**
  * Plugin Name: DN Ad Places - By Claude
  * Description: AdSense places on Home, section pages and articles, plus ads.txt. Off until switched on in Settings > DN Ad Places. Manual units only: no Auto ads, pop-ups, sticky or full-screen ads.
- * Version: 1.0
+ * Version: 1.1
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -13,6 +13,7 @@ function dnads_opt( $k ) {
 function dnads_places() {
 	return array(
 		'home'    => 'Home, between the second and third sections',
+		'home2'   => 'Home, lower down, above the footer',
 		'section' => 'Section pages, after the sixth story',
 		'art1'    => 'Article, after the fourth paragraph',
 		'art2'    => 'Article, after the tenth paragraph (over 600 words)',
@@ -125,6 +126,10 @@ add_filter( 'render_block', function ( $html, $block ) {
 				return 3 === ++$sections ? dnads_box( 'home' ) . $html : $html;
 			}
 		}
+	}
+	// Home: the second box goes under the last block of columns, just above the footer.
+	if ( 'core/group' === $name && is_front_page() && ! is_paged() && false !== strpos( $class, ' id-c3 ' ) && false !== strpos( $class, ' id-sec ' ) ) {
+		return $html . dnads_box( 'home2' );
 	}
 	if ( 'core/post-template' === $name && is_category() && false !== strpos( $class, ' id-rows ' ) ) {
 		$parts = preg_split( '~(?=<li class="wp-block-post )~', $html );
