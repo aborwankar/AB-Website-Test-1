@@ -2,17 +2,10 @@
 // DN Paper and Theme Fade - By Claude
 // Newsprint background (tiles in snippets/paper, uploaded to the Media Library) and the light/dark fade.
 add_action( 'wp_head', function () {
-	$base = wp_upload_dir()['baseurl'];
-	$f    = function ( $name ) use ( $base ) {
-		$id = get_posts( array( 'post_type' => 'attachment', 'name' => $name, 'numberposts' => 1, 'fields' => 'ids' ) );
-		return $id ? esc_url( wp_get_attachment_url( $id[0] ) ) : '';
-	};
-	$light = $f( 'dn-paper-light' );
-	$dark  = $f( 'dn-paper-dark' );
 	?>
 <style>
-html:root{--wp--preset--color--base:#f3f0e9;--paper:url("<?php echo $light; ?>")}
-html:root.id-dark{--wp--preset--color--base:#171613;--paper:url("<?php echo $dark; ?>")}
+html:root{--wp--preset--color--base:#f3f0e9;--paper:url("/wp-content/uploads/2026/12/dn-newsprint-light.webp")}
+html:root.id-dark{--wp--preset--color--base:#171613;--paper:url("/wp-content/uploads/2026/12/dn-newsprint-dark.webp")}
 html{background:var(--wp--preset--color--base) var(--paper) 0 0/1080px repeat}
 html body{background:transparent!important}
 .id-stick>*,.id-stick.mini .id-nav,.id-stick.mini::before{background-image:var(--paper);background-size:1080px}
