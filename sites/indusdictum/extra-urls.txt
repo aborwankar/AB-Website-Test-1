@@ -3,3 +3,7 @@
 /post-sitemap.xml
 /news-sitemap.xml
 /wp-content/uploads/id-titles.json
+# Full-size pictures no page links to, kept at their old addresses
+/wp-content/uploads/2017/11/Rajat-Grover-Akhil-Singh-1BHK-Superbar-Pune.jpg
+/wp-content/uploads/2017/11/Review-of-1BHK-Superstar-Pune-by-Abhilash-Patil.jpg
+/wp-content/uploads/2017/11/Screenshot-message-from-Rajat-Grover-to-Akhil-Singh.jpg

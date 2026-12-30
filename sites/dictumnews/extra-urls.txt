@@ -5,7 +5,6 @@
 /wp-content/uploads/id-titles.json
 /ads.txt
 # Full-size pictures no page links to: their old indusdictum.com addresses redirect here
-/wp-content/uploads/2017/11/Rajat-Grover-Akhil-Singh-1BHK-Superbar-Pune.jpg
 /wp-content/uploads/2019/04/image-2.png
 /wp-content/uploads/2019/11/Electric-bike-rental-e-mobility-startup-eBikeGo-raises-300K-funding.jpg
 /wp-content/uploads/2020/12/Minister-of-Health.jpg
