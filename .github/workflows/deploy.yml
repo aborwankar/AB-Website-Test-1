@@ -1,4 +1,5 @@
 name: Export WordPress to Cloudflare Pages
+run-name: Export ${{ inputs.site || github.event.client_payload.site || 'ankurborwankar' }}
 
 on:
   # "Run workflow" button in the GitHub Actions tab (or REST dispatch)
@@ -18,6 +19,9 @@ on:
         default: ""
       preview:
         description: "yes = publish to https://preview.<project>.pages.dev (noindex) instead of the live site, to look at a change first; or a name, e.g. before = https://before.<project>.pages.dev"
+        default: "no"
+      accept_fewer:
+        description: "Sites with STRICT=true only: yes = publish even if the export has fewer pages than the last good one"
         default: "no"
       build_args:
         description: "Override: the site's BUILD_ARGS (mirror.py options); none = no options (blank = site default)"
@@ -39,7 +43,11 @@ concurrency:
 jobs:
   export-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The two large sites may also have to wait for each other
+    timeout-minutes: ${{ contains(fromJSON('["indusdictum","dictumnews"]'), inputs.site || github.event.client_payload.site) && 360 || 40 }}
+    permissions:
+      contents: read
+      actions: read
     outputs:
       exported: ${{ steps.exported.outputs.ok }}
     steps:
@@ -108,7 +116,14 @@ jobs:
           [ -n "$IN_BUILD_ARGS" ] && BUILD_ARGS="$IN_BUILD_ARGS"
           [ "$BUILD_ARGS" = "none" ] && BUILD_ARGS=""
           [ "$TARGET_BASE" = "relative" ] && TARGET_BASE=""
+          # STRICT=true: publish a complete export or nothing. PAIR=<site>: shares a server with that site.
+          STRICT=""; PAIR=""
+          if [ -f "sites/$SITE/site.env" ]; then
+            STRICT=$(sed -n 's/^STRICT=//p' "sites/$SITE/site.env" | head -1)
+            PAIR=$(sed -n 's/^PAIR=//p' "sites/$SITE/site.env" | head -1)
+          fi
           {
+            echo "STRICT=$STRICT"; echo "PAIR=$PAIR"
             echo "SITE=$SITE"; echo "SOURCE_URL=$SOURCE_URL"; echo "TARGET_BASE=$TARGET_BASE"
             echo "PAGES_PROJECT=$PAGES_PROJECT"; echo "NOINDEX=$NOINDEX"; echo "SITE_DIR=$SITE_DIR"
             echo "REPLACES=$REPLACES"; echo "BUILD_ARGS=$BUILD_ARGS"; echo "PAGES_BRANCH=$PAGES_BRANCH"
@@ -119,11 +134,38 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Wait for the other site on the same server
+        if: env.PAIR != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          # Never two exports at once, and 10 minutes between them. The older run goes first.
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?per_page=30"
+          for i in $(seq 1 200); do
+            busy=$(gh api "$runs&status=in_progress" --jq "[.workflow_runs[] | select(.display_title == \"Export $PAIR\" and .id < $RUN_ID)] | length")
+            ended=$(gh api "$runs&status=completed" --jq "[.workflow_runs[] | select(.display_title == \"Export $PAIR\") | .updated_at | fromdate] | max // 0")
+            left=$(( ended + 600 - $(date +%s) ))
+            if [ "$busy" = "0" ] && [ "$left" -le 0 ]; then exit 0; fi
+            echo "Waiting for $PAIR (running: $busy, gap left: ${left}s)"
+            sleep 60
+          done
+          echo "::error::$PAIR was still building after 200 minutes"; exit 1
+
+      - name: Pictures kept from the last build
+        if: env.STRICT == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: picture-cache
+          key: pictures-${{ env.SITE }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pictures-${{ env.SITE }}-
+
       - name: Export the WordPress site to static files
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           TM_PAGE_PASSWORD: ${{ secrets.TM_PAGE_PASSWORD }}
+          ACCEPT_FEWER: ${{ inputs.accept_fewer }}
         run: |
           args=()
           IFS='|' read -ra pairs <<< "$REPLACES"
@@ -132,9 +174,21 @@ jobs:
           read -ra build <<< "$BUILD_ARGS"
           # Pictures to save again as smaller files (sites/<site>/images.txt)
           if [ -f "$SITE_DIR/images.txt" ]; then pip install --quiet pillow || echo "::warning::Pillow did not install; pictures keep their size"; fi
+          if [ "$STRICT" = "true" ]; then
+            host="$PAGES_PROJECT.pages.dev"; [ "$PAGES_BRANCH" = "main" ] || host="$PAGES_BRANCH.$host"
+            args+=(--strict --workers 3 --max-minutes 150 --cache-dir picture-cache --stats-url "https://$host/build-stats.json")
+            [ "$ACCEPT_FEWER" = "yes" ] && args+=(--page-drop -1)
+          fi
           args+=("${build[@]}" --early-hints)
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
             --site-dir "$SITE_DIR" --noindex "$NOINDEX" --max-minutes 25 "${args[@]}"
+
+      - name: Keep the pictures for the next build
+        if: always() && env.STRICT == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: picture-cache
+          key: pictures-${{ env.SITE }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Require the unlocked tracker page (borwankarlaw)
         if: env.SITE == 'borwankarlaw'
@@ -255,7 +309,7 @@ jobs:
     needs: export-and-deploy
     if: >-
       failure() && needs.export-and-deploy.outputs.exported != 'yes'
-      && contains(fromJSON('["prenupindia"]'), inputs.site || github.event.client_payload.site)
+      && contains(fromJSON('["prenupindia","indusdictum","dictumnews"]'), inputs.site || github.event.client_payload.site)
       && contains(fromJSON('["1","2"]'), inputs.attempt || '1')
     runs-on: ubuntu-latest
     timeout-minutes: 5
