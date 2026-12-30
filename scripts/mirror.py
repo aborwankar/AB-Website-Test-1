@@ -220,13 +220,30 @@ def defer_script_tags(html, mode):
     return re.sub(r"<!--.*?-->|" + SCRIPT_BLOCK_RE.pattern, fix, html, flags=re.I | re.S)
 
 
+# Feeds --strict leaves out: one article's (comments) feed, and tag feeds. Site, section and writer feeds stay.
+SKIP_FEEDS_RE = re.compile(r"^/(?:\d{4}/\d{2}/\d{2}/[^/]+|tag/.+)/feed/(?:atom/)?$")
+FEED_LINK_RE = re.compile(r"""<link\b[^>]*type=["']application/(?:rss|atom)\+xml["'][^>]*>\s*""", re.I)
+FIREWALL_RE = re.compile(rb"<title>\s*One moment, please", re.I)
+PICTURE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
+STATS_FILE = "build-stats.json"
+
 _TM_SESSIONS = {}  # origin -> opener holding the tracker post-password cookie
 
 
 class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
                  plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False, early_hints=False,
-                 merge_inline_css=False, defer_js="", drop_emoji=False, page_query=""):
+                 merge_inline_css=False, defer_js="", drop_emoji=False, page_query="",
+                 strict=False, workers=WORKERS, cache_dir="", stats_url="", page_drop=1.0):
+        # For large sites (--strict): publish a complete export or nothing
+        self.strict = strict
+        self.workers = workers
+        self.cache_dir = os.path.abspath(cache_dir) if cache_dir else ""
+        self.stats_url = stats_url
+        self.page_drop = page_drop
+        self.cap_hit = False
+        self.pages = 0
+        self.cached = 0
         self.merge_css = merge_css
         self.merge_inline_css = merge_inline_css
         self.defer_js = defer_js           # "", "external" or "all" (see defer_scripts)
@@ -301,6 +318,8 @@ class Exporter:
             return None
         path = p.path or "/"
         if any(path.startswith(s) for s in SKIP_PREFIXES):
+            return None
+        if self.strict and SKIP_FEEDS_RE.match(path):
             return None
         ext = posixpath.splitext(path)[1].lower()
         # Folder addresses inside wp-content / wp-includes are not files or pages
@@ -474,8 +493,28 @@ class Exporter:
 
     # ---------- processing one URL ----------
 
+    def cache_path(self, url):
+        """Where an uploaded picture is kept between builds (--cache-dir), else None."""
+        path = urllib.parse.unquote(urllib.parse.urlsplit(url).path)
+        if not (self.cache_dir and path.startswith("/wp-content/uploads/")
+                and posixpath.splitext(path)[1].lower() in PICTURE_EXT):
+            return None
+        full = os.path.abspath(os.path.join(self.cache_dir, posixpath.normpath(path).lstrip("/")))
+        return full if full.startswith(self.cache_dir + os.sep) else None
+
     def process(self, url):
+        kept = self.cache_path(url)
+        if kept and os.path.isfile(kept):
+            dest = self.local_path(url, False)
+            if dest:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copyfile(kept, dest)
+                self.saved[dest] = url
+                self.cached += 1
+                return url, [], None
         status, ctype, body, final = self.fetch_page(url)
+        if self.strict and status == 200 and FIREWALL_RE.search(body[:2000]):
+            return url, [], "firewall page"
         if status == 0:
             return url, [], f"network error: {final}"
         if status >= 400:
@@ -503,6 +542,11 @@ class Exporter:
         if not dest:
             return url, [], "unsafe path"
 
+        if kept and status == 200 and ctype.startswith("image/"):
+            os.makedirs(os.path.dirname(kept), exist_ok=True)
+            with open(kept, "wb") as f:
+                f.write(body)
+
         if is_page:
             kind = "html"
         elif ctype == "text/css" or path_ext == ".css":
@@ -523,6 +567,9 @@ class Exporter:
                 text = self.strip_page_query(text)
                 if self.drop_emoji:
                     text = drop_emoji_scripts(text)
+                if self.strict:   # no links to the feeds that are left out
+                    text = FEED_LINK_RE.sub(lambda m: "" if re.search(
+                        r"/(?:\d{4}/\d{2}/\d{2}/[^/\"']+|tag/[^\"']+|comments)/feed/", m.group(0)) else m.group(0), text)
             for old, new in self.replaces:
                 text = text.replace(old, new)
             links = self.extract(text, url, kind)
@@ -574,7 +621,7 @@ class Exporter:
         round_no = 0
         failures_path = os.path.join(self.out, ".export-failures.txt")
         open(failures_path, "w").close()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=self.workers) as pool:
             while frontier and not self.out_of_time:
                 round_no += 1
                 # Pages first: they reveal the most new links
@@ -612,10 +659,13 @@ class Exporter:
                         log("  The server seems to be refusing requests; pausing 45s before continuing.")
                         time.sleep(45)
                 if len(self.saved) + len(nxt) > MAX_FILES:
+                    self.cap_hit = True
                     log(f"WARNING: file cap {MAX_FILES} reached; stopping crawl")
                     nxt = nxt[: max(0, MAX_FILES - len(self.saved))]
                 frontier = nxt
 
+        if self.strict:
+            self.retry_failed()
         self.add_plugin_chunks()
         self.prune_broken_srcset()
         self.shrink_images()
@@ -627,6 +677,62 @@ class Exporter:
             self.defer_scripts()
         self.write_extras()
         self.report()
+        if self.strict:
+            self.require_complete()
+
+    def retry_failed(self):
+        """One more, slow try for what failed for any reason but "not there"."""
+        def passing(e):
+            return e != "HTTP 404" and not e.startswith(("redirects off-site", "unsafe"))
+        todo = [(u, e) for u, e in self.failed if passing(e)]
+        if not todo or self.out_of_time or len(todo) > 200:
+            return
+        log(f"Trying {len(todo)} failed URLs again, one at a time, after 60 s")
+        time.sleep(60)
+        self.failed = [(u, e) for u, e in self.failed if not passing(e)]
+        queue = [u for u, _ in todo]
+        while queue:
+            if time.time() > self.deadline:
+                self.out_of_time = True
+                self.failed += [(u, "not tried: out of time") for u in queue]
+                return
+            url = queue.pop(0)
+            _, links, err = self.process(url)
+            if err:
+                self.failed.append((url, err))
+            for l in links:
+                if l not in self.seen:
+                    self.seen.add(l)
+                    queue.append(l)
+            time.sleep(1)
+
+    def require_complete(self):
+        """Fail (nothing is deployed) unless this export is whole and not smaller than the last good one."""
+        if self.out_of_time:
+            sys.exit("ERROR: ran out of time, so the export is incomplete. Nothing deployed.")
+        if self.cap_hit or len(self.saved) >= MAX_FILES:
+            sys.exit(f"ERROR: the {MAX_FILES} file limit was reached. Nothing deployed.")
+        broken = [(u, e) for u, e in self.failed if e != "HTTP 404" and not e.startswith(("redirects off-site", "unsafe"))]
+        if broken:
+            sys.exit(f"ERROR: {len(broken)} URLs could not be fetched, e.g. {broken[0][1]} {broken[0][0]}. Nothing deployed.")
+        self.pages = sum(1 for d in self.saved if d.endswith(".html") and not d.endswith("/feed/index.html")
+                         and not d.endswith("/feed/atom/index.html"))
+        last = 0
+        if self.stats_url:
+            status, _, body, final = self.fetch(self.stats_url + f"?t={int(time.time())}")
+            if status == 200:
+                try:
+                    last = int(json.loads(body)["pages"])
+                except (ValueError, KeyError, TypeError):
+                    last = 0          # no earlier export there (e.g. the "Coming Soon" page)
+            elif status != 404 and not (status == 0 and "Name or service not known" in final):
+                sys.exit(f"ERROR: could not read the last build's page count ({status} {final}). Nothing deployed.")
+        log(f"Pages: {self.pages} (last good build: {last or 'none'}); pictures from the cache: {self.cached}")
+        if self.page_drop >= 0 and self.pages < last * (1 - self.page_drop / 100):
+            sys.exit(f"ERROR: {self.pages} pages, but the last good build had {last}. Nothing deployed. "
+                     "If the drop is intended, run the workflow with accept_fewer=yes.")
+        with open(os.path.join(self.out, STATS_FILE), "w", encoding="utf-8") as f:
+            json.dump({"pages": self.pages, "files": len(self.saved)}, f)
 
     def shrink_images(self):
         """Save the pictures listed in the site's images.txt (path, largest width, quality) again as
@@ -1041,6 +1147,9 @@ class Exporter:
                  "/*.woff2\n  Access-Control-Allow-Origin: *\n",
                  "/*.woff\n  Access-Control-Allow-Origin: *\n",
                  "/*.ttf\n  Access-Control-Allow-Origin: *\n"]
+        if self.strict:  # feeds are saved as index.html: say what they are
+            rss = "  ! Content-Type\n  Content-Type: application/rss+xml; charset=utf-8\n"
+            rules += ["/feed/\n" + rss, "/*/feed/\n" + rss]
         hints = self.early_hint_links() if self.early_hints else []
         if hints:  # Cloudflare turns these Link headers into 103 Early Hints for the home page
             rules.append("/\n" + "".join(f"  Link: {h}\n" for h in hints))
@@ -1130,6 +1239,13 @@ def main():
     ap.add_argument("--max-minutes", type=float, default=25, help="Stop crawling after this long and deploy what was exported")
     ap.add_argument("--plugin-zip-base", default="https://downloads.wordpress.org/plugin/",
                     help="Where to download official plugin zips for on-demand script chunks")
+    ap.add_argument("--strict", action="store_true",
+                    help="For large sites: deploy nothing unless the export is complete; leave out article and tag feeds")
+    ap.add_argument("--workers", type=int, default=WORKERS, help="Fetches at a time")
+    ap.add_argument("--cache-dir", default="", help="Keep uploaded pictures here between builds and fetch only new ones")
+    ap.add_argument("--stats-url", default="", help="With --strict: the last good build's build-stats.json")
+    ap.add_argument("--page-drop", type=float, default=1.0,
+                    help="With --strict: percent of pages a build may lose before it fails; -1 = any")
     a = ap.parse_args()
 
     site_dir = os.path.abspath(a.site_dir) if a.site_dir else os.path.dirname(os.path.abspath(__file__))
@@ -1148,7 +1264,8 @@ def main():
 
     Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
              a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css, a.early_hints,
-             a.merge_inline_css, a.defer_js, a.drop_emoji, a.page_query).run()
+             a.merge_inline_css, a.defer_js, a.drop_emoji, a.page_query,
+             a.strict, a.workers, a.cache_dir, a.stats_url, a.page_drop).run()
 
 
 if __name__ == "__main__":
