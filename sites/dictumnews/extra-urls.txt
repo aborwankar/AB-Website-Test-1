@@ -4,3 +4,13 @@
 /news-sitemap.xml
 /wp-content/uploads/id-titles.json
 /ads.txt
+# Full-size pictures no page links to: their old indusdictum.com addresses redirect here
+/wp-content/uploads/2017/11/Rajat-Grover-Akhil-Singh-1BHK-Superbar-Pune.jpg
+/wp-content/uploads/2019/04/image-2.png
+/wp-content/uploads/2019/11/Electric-bike-rental-e-mobility-startup-eBikeGo-raises-300K-funding.jpg
+/wp-content/uploads/2020/12/Minister-of-Health.jpg
+/wp-content/uploads/2020/12/Minister-gadkari-lays-down-foundation-stone-for-14-projects-in-Telengana.jpg
+/wp-content/uploads/2021/01/Dr-Harsh-Vardhan-chairs-meeting-for-Covid-vaccination-trial-runs.jpg
+/wp-content/uploads/2021/01/PM-Modi-laying-foundation-of-Light-House-Project-1.jpg
+/wp-content/uploads/2021/01/Dr-Harsh-Vardhan-visited-two-mock-vaccination-sites.jpg
+/wp-content/uploads/2021/02/Vallued-AI-Logo.png
