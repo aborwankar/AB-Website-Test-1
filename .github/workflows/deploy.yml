@@ -147,7 +147,8 @@ jobs:
           # Never two exports at once, and 10 minutes between them. The older run goes first.
           runs="repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?per_page=30"
           for i in $(seq 1 200); do
-            busy=$(gh api "$runs&status=in_progress" --jq "[.workflow_runs[] | select(.display_title == \"Export $PAIR\" and .id < $RUN_ID)] | length")
+            # Queued ones count too: two started within seconds would otherwise both go
+            busy=$(gh api "$runs" --jq "[.workflow_runs[] | select(.display_title == \"Export $PAIR\" and .status != \"completed\" and .id < $RUN_ID)] | length")
             ended=$(gh api "$runs&status=completed" --jq "[.workflow_runs[] | select(.display_title == \"Export $PAIR\") | .updated_at | fromdate] | max // 0")
             left=$(( ended + 600 - $(date +%s) ))
             if [ "$busy" = "0" ] && [ "$left" -le 0 ]; then exit 0; fi
@@ -194,8 +195,9 @@ jobs:
             [ "$ACCEPT_FEWER" = "yes" ] && args+=(--page-drop -1)
             if [ "$INCREMENTAL" = "true" ]; then
               args+=(--reuse-dir page-cache)
-              # A retry reads everything: the kept pages may be what failed it
-              if [ "$FULL" = "yes" ] || [ "$ATTEMPT" != "1" ]; then args+=(--full); fi
+              # The last retry reads everything, in case the kept pages are what keeps failing it. The first
+              # retry stays quick: it is usually the host's firewall, and a full read meets it more often.
+              if [ "$FULL" = "yes" ] || [ "$ATTEMPT" = "3" ]; then args+=(--full); fi
             fi
           fi
           args+=("${build[@]}" --early-hints)
