@@ -3,3 +3,4 @@
 /post-sitemap.xml
 /news-sitemap.xml
 /wp-content/uploads/id-titles.json
+/ads.txt
