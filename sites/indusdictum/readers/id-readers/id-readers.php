@@ -1,13 +1,20 @@
 <?php
 /**
  * Plugin Name: ID Readers - By Claude
- * Description: Comments, reader forms, newsletter box, search and most read for Indus Dictum. WordPress collects from the indus-readers service on Cloudflare and publishes approved comments back to it.
- * Version: 1.0
+ * Description: Comments, reader forms, newsletter box, search and most read. WordPress collects from this site's readers' service on Cloudflare and publishes approved comments back to it.
+ * Version: 1.1
  */
 defined( 'ABSPATH' ) || exit;
 
-defined( 'IDR_API' ) || define( 'IDR_API', 'https://api.indusdictum.com' );
-const IDR_CONTACT = 'contact@indusdictum.com';
+// Name and addresses come from this site's own settings: Site Title, and the Site Address without "wp.".
+function idr_name() {
+	return html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' );
+}
+function idr_domain() {
+	return preg_replace( '/^(wp|www)\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+}
+defined( 'IDR_API' ) || define( 'IDR_API', 'https://api.' . idr_domain() );
+defined( 'IDR_CONTACT' ) || define( 'IDR_CONTACT', 'contact@' . idr_domain() );
 
 // The key is made by WordPress itself and never shown. The service knows only its fingerprint.
 function idr_key() {

@@ -1,9 +1,10 @@
-// indus-readers: comments, sign-in, reader forms, newsletter, search and most read for indusdictum.com.
+// Readers' service: comments, sign-in, reader forms, newsletter, search, most read and polls.
+// One code, one Worker and D1 database per site (indus-readers, dictum-readers).
 // WordPress is the master copy. It collects what readers send (/wp/pull) and publishes approved threads (/wp/thread).
-// Vars: BOX (SHA-256 of the key WordPress made), GOOGLE_CLIENT, TURNSTILE_SITE, FROM, BREVO_LIST.
+// Vars: BOX (SHA-256 of the key WordPress made), GOOGLE_CLIENT, TURNSTILE_SITE, FROM, BREVO_LIST,
+// SITE_NAME, DOMAIN, MAILS_A_DAY (all sites share Brevo's 300 a day).
 // Secrets, entered by the owner: BREVO_KEY, TURNSTILE_SECRET.
-const ORIGINS = ["https://indusdictum.com", "https://www.indusdictum.com", "https://wp.indusdictum.com", "https://indusdictum.pages.dev"];
-const MIN = 60e3, DAY = 864e5, MAX_TEXT = 1500, MAX_BYTES = 20000, MAX_WAITING = 2000, MAILS_A_DAY = 200;
+const MIN = 60e3, DAY = 864e5, MAX_TEXT = 1500, MAX_BYTES = 20000, MAX_WAITING = 2000;
 const FORMS = ["letter", "tip", "correction", "writeforus"];
 const LINK = /(https?:\/\/|www\.|\b[\w-]+\.(com|net|org|in|info|xyz|ru|io|co)\b)/i;
 
@@ -13,6 +14,9 @@ const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, n);
 const isEmail = e => /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(e) && e.length <= 100;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const siteName = env => env.SITE_NAME || "Indus Dictum";
+const domain = env => env.DOMAIN || "indusdictum.com";
+const origins = env => { const d = domain(env); return [`https://${d}`, `https://www.${d}`, `https://wp.${d}`, `https://${d.split(".")[0]}.pages.dev`]; };
 const today = () => Math.floor((Date.now() + 330 * MIN) / DAY);   // the day in India
 
 class Fail extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
@@ -40,11 +44,11 @@ async function human(req, env, token) {
 }
 async function mail(env, to, subject, lines, link) {
   if (!env.BREVO_KEY) throw new Fail("Mail isn’t switched on yet.", 503);
-  await limit(env, "mail-all", MAILS_A_DAY, DAY);
+  await limit(env, "mail-all", Number(env.MAILS_A_DAY) || 120, DAY);
   const html = lines.map(l => `<p>${esc(l)}</p>`).join("") + (link ? `<p><a href="${esc(link[1])}">${esc(link[0])}</a></p>` : "");
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": env.BREVO_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ sender: { name: "Indus Dictum", email: env.FROM }, to: [{ email: to }], subject, htmlContent: html }),
+    body: JSON.stringify({ sender: { name: siteName(env), email: env.FROM }, to: [{ email: to }], subject, htmlContent: html }),
   });
   const out = (await r.text()).slice(0, 300);
   await env.DB.batch([
@@ -105,6 +109,18 @@ async function search(env, p) {
   return { items: results };
 }
 
+async function poll(env, id) {
+  const [p, v] = await env.DB.batch([
+    q(env, "SELECT answers, closes FROM polls WHERE id = ?", id),
+    q(env, "SELECT choice, COUNT(*) n FROM votes WHERE poll = ? GROUP BY choice", id),
+  ]);
+  const row = p.results[0];
+  if (!row) throw new Fail("That poll is gone.", 404);
+  const counts = Array(row.answers).fill(0);
+  for (const r of v.results) if (r.choice < row.answers) counts[r.choice] = r.n;
+  return { open: !row.closes || Date.now() < row.closes, counts };
+}
+
 // what a reader's browser sends
 const POSTS = {
   async "/auth/code"(req, env, d) {
@@ -118,7 +134,7 @@ const POSTS = {
       q(env, "DELETE FROM codes WHERE at < ?", Date.now() - 10 * MIN),
       q(env, "INSERT OR REPLACE INTO codes (email, code, tries, at) VALUES (?, ?, 0, ?)", email, await hash(code + email), Date.now()),
     ]);
-    await mail(env, email, `${code} is your Indus Dictum code`, [`Your code is ${code}. It works for 10 minutes.`, "If you didn’t ask for it, ignore this mail."]);
+    await mail(env, email, `${code} is your ${siteName(env)} code`, [`Your code is ${code}. It works for 10 minutes.`, "If you didn’t ask for it, ignore this mail."]);
     return { ok: true };
   },
   async "/auth/verify"(req, env, d) {
@@ -154,6 +170,15 @@ const POSTS = {
     await q(env, "INSERT OR IGNORE INTO recs (post, cid, who) VALUES (?, ?, ?)", post, cid, await hash(clean(d.browser, 40) || who)).run();
     return { ok: true };
   },
+  async "/vote"(req, env, d) {
+    const id = clean(d.poll, 40), choice = d.choice | 0, browser = clean(d.browser, 40);
+    const p = await poll(env, id);
+    if (!p.open) throw new Fail("This poll has closed.", 403);
+    if (choice < 0 || choice >= p.counts.length || browser.length < 8) throw new Fail("Not accepted.");
+    await limit(env, "vote:" + await visitor(req, env), 20, 10 * MIN);
+    await q(env, "INSERT OR IGNORE INTO votes (poll, who, choice) VALUES (?, ?, ?)", id, await hash(browser + id), choice).run();
+    return poll(env, id);
+  },
   async "/report"(req, env, d) {
     await limit(env, "rep:" + await visitor(req, env), 5, 10 * MIN);
     await hold(env, "report", { post: d.post | 0, id: d.id | 0, reason: clean(d.reason, 300) });
@@ -181,7 +206,7 @@ const POSTS = {
       q(env, "DELETE FROM subs WHERE confirmed = 0 AND at < ?", Date.now() - 7 * DAY),
       q(env, "INSERT INTO subs (email, token, address, confirmed, at) VALUES (?, ?, ?, 0, ?) ON CONFLICT (email) DO UPDATE SET token = excluded.token, address = excluded.address, at = excluded.at", id, await hash(token), email, Date.now()),
     ]);
-    await mail(env, email, "Confirm your Indus Dictum newsletter", ["Press the link to start getting the newsletter.", "If you didn’t ask for it, ignore this mail."], ["Confirm my subscription", `${new URL(req.url).origin}/confirm?t=${token}`]);
+    await mail(env, email, `Confirm your ${siteName(env)} newsletter`, ["Press the link to start getting the newsletter.", "If you didn’t ask for it, ignore this mail."], ["Confirm my subscription", `${new URL(req.url).origin}/confirm?t=${token}`]);
     return { ok: true };
   },
   async "/hit"(req, env, d) {
@@ -219,6 +244,12 @@ const WP = {
     ]);
     return { ok: true };
   },
+  async "/wp/poll"(env, d) {
+    const id = clean(d.id, 40), answers = d.answers | 0;
+    if (!id || answers < 2 || answers > 6) throw new Fail("Not accepted.");
+    await q(env, "INSERT OR REPLACE INTO polls (id, answers, closes) VALUES (?, ?, ?)", id, answers, Number(d.closes) || 0).run();
+    return { ok: true };
+  },
   async "/wp/index"(env, d) {
     const stmts = [];
     for (const id of (d.remove || []).slice(0, 100)) stmts.push(q(env, "DELETE FROM docs WHERE rowid = ?", id | 0));
@@ -237,36 +268,36 @@ const WP = {
   },
 };
 
-const page = (title, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${esc(title)}</title><body style="font:18px/1.5 Georgia,serif;max-width:34em;margin:3em auto;padding:0 1em"><h1>${esc(title)}</h1>${body}<p><a href="https://indusdictum.com/">Indus Dictum</a></p>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+const page = (env, title, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${esc(title)}</title><body style="font:18px/1.5 Georgia,serif;max-width:34em;margin:3em auto;padding:0 1em"><h1>${esc(title)}</h1>${body}<p><a href="https://${esc(domain(env))}/">${esc(siteName(env))}</a></p>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 // a link in a mail only shows a button, so that mail scanners can't press it
-const button = (title, label) => page(title, `<form method="post"><button style="font:inherit;padding:.4em 1em">${label}</button></form>`);
+const button = (env, title, label) => page(env, title, `<form method="post"><button style="font:inherit;padding:.4em 1em">${label}</button></form>`);
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), path = url.pathname, origin = req.headers.get("Origin") || "";
-    const cors = ORIGINS.includes(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
+    const cors = origins(env).includes(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...cors } });
     try {
       await q(env, "INSERT INTO calls (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1", today()).run();
       if (path === "/confirm") {
         const t = await hash(url.searchParams.get("t") || ""), row = await first(env, "SELECT address, confirmed FROM subs WHERE token = ?", t);
-        if (!row) return page("This link has expired", "<p>Please sign up again.</p>");
-        if (req.method !== "POST") return button("Confirm your subscription", "Subscribe me");
+        if (!row) return page(env, "This link has expired", "<p>Please sign up again.</p>");
+        if (req.method !== "POST") return button(env, "Confirm your subscription", "Subscribe me");
         if (!row.confirmed) {
           const r = await fetch("https://api.brevo.com/v3/contacts", {
             method: "POST", headers: { "api-key": env.BREVO_KEY, "content-type": "application/json" },
             body: JSON.stringify({ email: row.address, listIds: [Number(env.BREVO_LIST)], updateEnabled: true }),
           });
-          if (!r.ok) return page("Something went wrong", "<p>Please try again later.</p>");
+          if (!r.ok) return page(env, "Something went wrong", "<p>Please try again later.</p>");
           await q(env, "UPDATE subs SET confirmed = 1, address = '' WHERE token = ?", t).run();   // Brevo keeps the address from here on
         }
-        return page("You are subscribed", "<p>Every issue has an unsubscribe link.</p>");
+        return page(env, "You are subscribed", "<p>Every issue has an unsubscribe link.</p>");
       }
       if (path === "/stop") {
-        if (req.method !== "POST") return button("Stop mails about this comment", "Stop these mails");
+        if (req.method !== "POST") return button(env, "Stop mails about this comment", "Stop these mails");
         await limit(env, "stop:" + await visitor(req, env), 10, 10 * MIN);
         await hold(env, "stop", { id: url.searchParams.get("c") | 0, key: clean(url.searchParams.get("k"), 64) });
-        return page("Done", "<p>You won’t get more mails about that comment.</p>");
+        return page(env, "Done", "<p>You won’t get more mails about that comment.</p>");
       }
       if (path.startsWith("/wp/")) {
         const key = req.headers.get("X-Readers-Key") || "";
@@ -274,6 +305,7 @@ export default {
         return json(await WP[path](env, await req.json().catch(() => ({})), req));
       }
       if (req.method === "GET" && path === "/thread") return json(await thread(env, url.searchParams.get("post") | 0));
+      if (req.method === "GET" && path === "/poll") return json(await poll(env, clean(url.searchParams.get("id"), 40)));
       if (req.method === "GET" && path === "/search") return json(await search(env, url.searchParams));
       if (req.method === "POST" && POSTS[path]) {
         if (!cors["Access-Control-Allow-Origin"]) return json({ ok: false }, 403);

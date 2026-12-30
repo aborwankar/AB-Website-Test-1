@@ -59,7 +59,7 @@ function idr_collect() {
 		'subs'  => array( (int) $r['subscribers'] >= 250, 'The newsletter has ' . (int) $r['subscribers'] . ' subscribers. Brevo’s free plan sends 300 mails a day, codes and alerts included.' ),
 	) as $k => $w ) {
 		if ( $w[0] && get_option( "idr_warned_$k" ) !== wp_date( 'Y-m-d' ) ) {
-			wp_mail( get_option( 'admin_email' ), 'Indus Dictum: a free limit is near', $w[1] );
+			wp_mail( get_option( 'admin_email' ), idr_name() . ': a free limit is near', $w[1] );
 			update_option( "idr_warned_$k", wp_date( 'Y-m-d' ), false );
 		}
 	}

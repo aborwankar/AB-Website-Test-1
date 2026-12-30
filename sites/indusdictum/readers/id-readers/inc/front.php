@@ -68,7 +68,7 @@ add_action( 'wp_footer', function () {
 	$cfg = array(
 		'api'    => IDR_API,
 		'box'    => hash( 'sha256', idr_key() ), // not secret: the service's var BOX
-		'js'     => plugins_url( 'readers.js', dirname( __DIR__ ) . '/id-readers.php' ) . '?v=1.0',
+		'js'     => plugins_url( 'readers.js', dirname( __DIR__ ) . '/id-readers.php' ) . '?v=1.1',
 		'titles' => wp_make_link_relative( $dir['baseurl'] ) . '/id-titles.json',
 		'post'   => is_singular( 'post' ) ? get_queried_object_id() : 0,
 	);

@@ -43,7 +43,7 @@ function idr_add_mail( $remote, $time, $d ) {
 		'meta_input'    => array( '_idr_remote' => $remote ),
 	) ) );
 	if ( $id ) {
-		wp_mail( get_option( 'admin_email' ), "Indus Dictum: $type", "Read it in wp-admin > Reader mail:\n" . admin_url( 'edit.php?post_type=idr_mail' ) );
+		wp_mail( get_option( 'admin_email' ), idr_name() . ": $type", "Read it in wp-admin > Reader mail:\n" . admin_url( 'edit.php?post_type=idr_mail' ) );
 	}
 	return (bool) $id;
 }
@@ -56,7 +56,7 @@ function idr_add_report( $d ) {
 		$reason = sanitize_text_field( $d['reason'] );
 		update_comment_meta( $c->comment_ID, '_idr_reports', (int) get_comment_meta( $c->comment_ID, '_idr_reports', true ) + 1 );
 		update_comment_meta( $c->comment_ID, '_idr_reason', $reason );
-		wp_mail( get_option( 'admin_email' ), 'Indus Dictum: a comment was reported', "Comment by {$c->comment_author}:\n{$c->comment_content}\n\nReason: $reason\n" . admin_url( 'comment.php?action=editcomment&c=' . $c->comment_ID ) );
+		wp_mail( get_option( 'admin_email' ), idr_name() . ': a comment was reported', "Comment by {$c->comment_author}:\n{$c->comment_content}\n\nReason: $reason\n" . admin_url( 'comment.php?action=editcomment&c=' . $c->comment_ID ) );
 	}
 	return true;
 }
