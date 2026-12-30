@@ -122,6 +122,8 @@ function idr_page() {
 		$form( 'open', 'Open comments on all articles' );
 	}
 	$form( 'now', 'Collect now' );
+	$form( 'polls', idr_polls_on() ? 'Switch polls off' : 'Switch polls on' );
+	echo '<p>Polls are <b>' . ( idr_polls_on() ? 'on' : 'off' ) . '</b>.</p>';
 	echo '<p>To close one article’s comments: edit it &gt; Discussion. To block words or people: Settings &gt; Discussion &gt; Disallowed comment keys.</p></div>';
 }
 add_action( 'admin_post_idr_do', function () {
@@ -138,6 +140,9 @@ add_action( 'admin_post_idr_do', function () {
 			clean_post_cache( (int) $id );
 		}
 		update_option( 'idr_threads', array_values( array_unique( array_merge( (array) get_option( 'idr_threads', array() ), array_map( 'intval', array_intersect( $ids, $wpdb->get_col( "SELECT DISTINCT comment_post_ID FROM $wpdb->comments WHERE comment_approved = '1' AND comment_type = 'comment'" ) ) ) ) ) ), false );
+	}
+	if ( 'polls' === ( $_POST['do'] ?? '' ) ) {
+		update_option( 'idr_polls_on', idr_polls_on() ? 0 : 1 );
 	}
 	idr_tick();
 	wp_safe_redirect( admin_url( 'options-general.php?page=id-readers' ) );

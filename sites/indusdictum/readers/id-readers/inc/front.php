@@ -68,15 +68,15 @@ add_action( 'wp_footer', function () {
 	$cfg = array(
 		'api'    => IDR_API,
 		'box'    => hash( 'sha256', idr_key() ), // not secret: the service's var BOX
-		'js'     => plugins_url( 'readers.js', dirname( __DIR__ ) . '/id-readers.php' ) . '?v=1.1',
+		'js'     => plugins_url( 'readers.js', dirname( __DIR__ ) . '/id-readers.php' ) . '?v=1.2',
 		'titles' => wp_make_link_relative( $dir['baseurl'] ) . '/id-titles.json',
 		'post'   => is_singular( 'post' ) ? get_queried_object_id() : 0,
 	);
 	echo '<script>(function(c){window.idr=c;var on;function go(){if(on)return;on=1;var s=document.createElement("script");s.src=c.js;document.body.appendChild(s)}'
 		. 'var d=document.getElementById("comments");if(d){d.addEventListener("toggle",go);if(location.hash==="#comments")d.open=true}'
-		. 'if(document.querySelector(".idr-f")||/[?&]s=/.test(location.search))go();'
+		. 'if(document.querySelector(".idr-f,.idr-poll")||/[?&]s=/.test(location.search))go();'
 		. 'if(c.post&&Math.random()<.1&&navigator.sendBeacon)navigator.sendBeacon(c.api+"/hit",JSON.stringify({post:c.post}))})(' . wp_json_encode( $cfg ) . ')</script>' . "\n";
 } );
 add_action( 'wp_head', function () {
-	echo '<style>.idr-f,.idr-box{display:grid;gap:10px;max-width:34em;margin:16px 0}.idr-f label,.idr-box label{display:grid;gap:4px;font-weight:600}.idr-f input,.idr-f textarea,.idr-f select,.idr-box input[type=text],.idr-box input[type=email],.idr-box textarea{font:inherit;padding:8px;border:1px solid currentColor;border-radius:2px;background:transparent;color:inherit;width:100%;box-sizing:border-box}.idr-box .idr-check{display:flex;gap:8px;font-weight:400;align-items:center}.idr-f button,.idr-box button[type=submit],.idr-box .idr-act{justify-self:start}.idr-box [hidden],.idr-box p:empty{display:none}.idr-act{background:none;border:0;padding:0;margin-right:14px;font:inherit;font-size:.85em;text-decoration:underline;color:inherit;cursor:pointer}.idr-msg:empty{display:none}.idr-news{border-top:1px solid;border-bottom:1px solid;padding:16px 0;max-width:none}</style>' . "\n";
+	echo '<style>.idr-f,.idr-box{display:grid;gap:10px;max-width:34em;margin:16px 0}.idr-f label,.idr-box label{display:grid;gap:4px;font-weight:600}.idr-f input,.idr-f textarea,.idr-f select,.idr-box input[type=text],.idr-box input[type=email],.idr-box textarea{font:inherit;padding:8px;border:1px solid currentColor;border-radius:2px;background:transparent;color:inherit;width:100%;box-sizing:border-box}.idr-box .idr-check{display:flex;gap:8px;font-weight:400;align-items:center}.idr-f button,.idr-box button[type=submit],.idr-box .idr-act{justify-self:start}.idr-box [hidden],.idr-box p:empty{display:none}.idr-act{background:none;border:0;padding:0;margin-right:14px;font:inherit;font-size:.85em;text-decoration:underline;color:inherit;cursor:pointer}.idr-msg:empty{display:none}.idr-news{border-top:1px solid;border-bottom:1px solid;padding:16px 0;max-width:none}.idr-poll{border-block:2px solid var(--id-ink);padding:14px 0 12px;margin:28px 0;font:16px/1.4 var(--id-ui)}.idr-poll h3{font:700 21px/1.18 var(--id-slab);margin:4px 0 12px}.idr-k{color:var(--id-pink);font-size:12px;font-weight:700;letter-spacing:.09em}.idr-a button,.idr-r{display:flex;width:100%;justify-content:space-between;gap:12px;text-align:left;border:1px solid var(--id-line);border-radius:2px;background:none;color:inherit;font:inherit;padding:10px 12px;margin:8px 0;box-sizing:border-box}.idr-a button{cursor:pointer}.idr-r{position:relative;overflow:hidden}.idr-r i{position:absolute;inset:0 auto 0 0;background:var(--id-tint)}.idr-r span{position:relative}.idr-r.me{border-color:var(--id-ink);font-weight:600}.idr-poll .idr-n{color:var(--id-mute);font-size:13px;margin:8px 0 0}</style>' . "\n";
 } );
