@@ -89,3 +89,12 @@ Registrar for all: Hostinger. Mail for every domain stays on the cPanel server.
   keeps the order and showed no layout shift (22 Dec 2026).
 
 Moving a site, AutoSSL and the Oracle move: see `docs/HOSTING-NOTES.md`.
+
+## Quick rebuilds (dictumnews, indusdictum)
+
+`INCREMENTAL=true` in `site.env`: a build reads again only new, edited and removed articles, the archives
+that list them, and home, pages, feeds and sitemaps. It reads everything when the design, menus or builder
+changed, after 7 days, on a retry, or with `full=yes`. A deploy-trigger snippet for these sites must send
+`client_payload.full=yes` for saves that are not articles (reusable blocks, settings): an edit to a shared
+block does not change any article's date. "More to read" lists on untouched articles refresh at the next full read.
+

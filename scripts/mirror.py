@@ -19,6 +19,7 @@ Standard library only. Usage:
 import argparse
 import base64
 import concurrent.futures
+import hashlib
 import json
 import os
 import shutil
@@ -227,6 +228,12 @@ FIREWALL_RE = re.compile(rb"<title>\s*One moment, please", re.I)
 PICTURE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
 STATS_FILE = "build-stats.json"
 
+# --reuse-dir: pages kept between builds, so a publish fetches only what it changed
+ARCHIVE_RE = re.compile(r"^/(?:category|tag|author)/(?:(?!page/|feed/)[^/]+/)+")
+MAIN_RE = re.compile(r"<main\b.*?</main>", re.I | re.S)
+HREF_RE = re.compile(r"""\shref=["']([^"'#?]+)""", re.I)
+FULL_EVERY_DAYS = 7
+
 _TM_SESSIONS = {}  # origin -> opener holding the tracker post-password cookie
 
 
@@ -234,7 +241,8 @@ class Exporter:
     def __init__(self, source, target, out, noindex, extra_urls, max_minutes=25,
                  plugin_zip_base="https://downloads.wordpress.org/plugin/", site_dir=None, replaces=(), min_files=100, merge_css=False, early_hints=False,
                  merge_inline_css=False, defer_js="", drop_emoji=False, page_query="",
-                 strict=False, workers=WORKERS, cache_dir="", stats_url="", page_drop=1.0):
+                 strict=False, workers=WORKERS, cache_dir="", stats_url="", page_drop=1.0,
+                 reuse_dir="", full=False):
         # For large sites (--strict): publish a complete export or nothing
         self.strict = strict
         self.workers = workers
@@ -244,6 +252,17 @@ class Exporter:
         self.cap_hit = False
         self.pages = 0
         self.cached = 0
+        self.reuse_dir = os.path.abspath(reuse_dir) if reuse_dir and strict else ""
+        self.full = full
+        self.old_pages = {}        # url -> file name of the body kept from the last build
+        self.new_pages = {}        # the same, for the next build
+        self.articles = {}         # url -> lastmod, from the article sitemaps
+        self.stale = set()         # articles changed or gone since the last build
+        self.dirty = set()         # archives (category, tag, author) that must be read again
+        self.fresh = {}            # url -> answer already fetched while planning
+        self.full_at = time.time()
+        self.look = ""
+        self.reused = 0
         self.merge_css = merge_css
         self.merge_inline_css = merge_inline_css
         self.defer_js = defer_js           # "", "external" or "all" (see defer_scripts)
@@ -491,6 +510,157 @@ class Exporter:
 
         return self.DATA_JS_RE.sub(fix, text), sorted(links)
 
+    # ---------- only what changed (--reuse-dir) ----------
+
+    def archive_of(self, url):
+        m = ARCHIVE_RE.match(urllib.parse.urlsplit(url).path)
+        return m.group(0) if m else ""
+
+    def main_articles(self, body, known):
+        """The articles listed in a page's <main>, in order."""
+        text = body.decode("utf-8", errors="replace")
+        m = MAIN_RE.search(text)
+        return [h for h in HREF_RE.findall(m.group(0) if m else text) if h in known]
+
+    def links_to(self, body, urls):
+        return any(h in urls for h in HREF_RE.findall(body.decode("utf-8", errors="replace")))
+
+    def kept_body(self, name):
+        try:
+            with open(os.path.join(self.reuse_dir, os.path.basename(name)), "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    def read_sitemaps(self):
+        """{article: lastmod} from the post sitemaps, or None if any of them can't be read."""
+        status, _, body, _ = self.fetch(self.source + "/sitemap_index.xml")
+        if status != 200:
+            return None
+        found = {}
+        for child in LOC_RE.findall(body.decode("utf-8", errors="replace")):
+            if not re.search(r"/post-sitemap\d*\.xml$", child):
+                continue
+            status, _, body, _ = self.fetch(child)
+            if status != 200:
+                return None
+            for block in re.findall(r"<url>(.*?)</url>", body.decode("utf-8", errors="replace"), re.S):
+                loc = LOC_RE.search(block)
+                mod = re.search(r"<lastmod>([^<]*)</lastmod>", block)
+                u = loc and self.normalise(loc.group(1), self.source + "/")
+                if u and urllib.parse.urlsplit(u).path != "/":
+                    found[u] = mod.group(1).strip() if mod else ""
+        return found or None
+
+    def look_of_site(self):
+        """A mark of what every page shares (head, header, footer, menus, snippets), taken from
+        the theme's "not found" page without its <main>. It changes when the design does."""
+        status, _, body, _ = self.fetch_page(self.source + "/__static-export-404-check__/")
+        if status != 404 or not body:
+            return ""
+        text = MAIN_RE.sub("", body.decode("utf-8", errors="replace"))
+        text = re.sub(r"""(nonce["']?\s*[:=]\s*["'])[0-9a-f]{8,}""", r"\1", text)
+        with open(__file__, "rb") as f:          # a changed builder also means a full build
+            code = f.read()
+        return hashlib.sha1(code + text.encode("utf-8")).hexdigest()
+
+    def plan_reuse(self):
+        """Decide which pages of the last build can be used again. Anything in doubt is fetched."""
+        os.makedirs(self.reuse_dir, exist_ok=True)
+        try:
+            with open(os.path.join(self.reuse_dir, "state.json"), encoding="utf-8") as f:
+                state = json.load(f)
+        except (OSError, ValueError):
+            state = {}
+        articles = self.read_sitemaps()
+        self.look = self.look_of_site()
+        self.articles = articles or {}
+        why = ("asked for" if self.full else
+               "no earlier build kept" if not state.get("pages") else
+               "the article sitemaps could not be read" if articles is None else
+               "the design, menus or builder changed" if not self.look or self.look != state.get("look") else
+               f"the last one is over {FULL_EVERY_DAYS} days old"
+               if time.time() - state.get("full_at", 0) > FULL_EVERY_DAYS * 86400 else "")
+        if why:
+            log(f"Full build: {why}")
+            return
+        self.full_at = state["full_at"]
+        self.old_pages = state["pages"]
+        old = state.get("articles", {})
+        self.stale = {u for u, mod in old.items() if not mod or articles.get(u) != mod}
+        known = set(old) | set(articles)
+
+        # A new or edited article says itself which archives list it now (it may sit deep in one)
+        changed = [u for u, mod in articles.items() if u in self.stale or u not in old]
+        if len(changed) > 200:
+            log(f"Full build: {len(changed)} articles changed")
+            self.old_pages, self.stale, self.full_at = {}, set(), time.time()
+            return
+        listed = set()
+        for url in changed:
+            answer = self.fetch_page(url)
+            self.fresh[url] = answer
+            text = answer[2].decode("utf-8", errors="replace")
+            main = MAIN_RE.search(text)
+            for href in HREF_RE.findall(main.group(0) if main else text):
+                u = self.normalise(href, url)
+                fam = u and self.archive_of(u)
+                while fam and fam.count("/") > 2:      # and the parent categories
+                    listed.add(fam)
+                    fam = fam.rsplit("/", 2)[0] + "/"
+
+        families = {}
+        for url, name in self.old_pages.items():
+            fam = self.archive_of(url)
+            if fam:
+                families.setdefault(fam, []).append((url, name))
+        for fam, pages in families.items():
+            first = next((n for u, n in pages if urllib.parse.urlsplit(u).path == fam), None)
+            url = self.source + fam
+            answer = self.fetch_page(url)
+            self.fresh[url] = answer
+            before = self.kept_body(first) if first else None
+            if (fam in listed or before is None or answer[0] != 200
+                    or self.main_articles(before, known) != self.main_articles(answer[2], known)
+                    or any(self.links_to(self.kept_body(n) or b"", self.stale) for _, n in pages)):
+                self.dirty.add(fam)
+        new = sum(1 for u in articles if u not in old)
+        log(f"Only what changed: {new} new articles, {len(self.stale)} edited or removed, "
+            f"{len(self.dirty)} of {len(families)} archives to read again")
+
+    def reusable(self, url):
+        """The kept body of this page if it is still right, else None. Only articles and the later
+        pages of unchanged archives qualify; home, other pages, feeds and sitemaps are always read."""
+        name = self.old_pages.get(url)
+        if not name:
+            return None
+        fam = self.archive_of(url)
+        if fam:
+            if fam in self.dirty or urllib.parse.urlsplit(url).path == fam:
+                return None
+        elif url not in self.articles or url in self.stale:
+            return None
+        body = self.kept_body(name)
+        if body is None or (not fam and self.links_to(body, self.stale)):
+            return None
+        return body
+
+    def keep_page(self, url, body):
+        name = hashlib.sha1(url.encode("utf-8")).hexdigest() + ".html"
+        with open(os.path.join(self.reuse_dir, name), "wb") as f:
+            f.write(body)
+        self.new_pages[url] = name
+
+    def save_reuse_state(self):
+        keep = set(self.new_pages.values())
+        for name in os.listdir(self.reuse_dir):
+            if name.endswith(".html") and name not in keep:
+                os.remove(os.path.join(self.reuse_dir, name))
+        with open(os.path.join(self.reuse_dir, "state.json"), "w", encoding="utf-8") as f:
+            json.dump({"full_at": self.full_at, "look": self.look, "articles": self.articles,
+                       "pages": self.new_pages}, f)
+        log(f"Pages taken from the last build: {self.reused}; kept for the next: {len(keep)}")
+
     # ---------- processing one URL ----------
 
     def cache_path(self, url):
@@ -512,7 +682,13 @@ class Exporter:
                 self.saved[dest] = url
                 self.cached += 1
                 return url, [], None
-        status, ctype, body, final = self.fetch_page(url)
+        old = self.reusable(url) if self.reuse_dir else None
+        if old is not None:
+            status, ctype, body, final = 200, "text/html", old, url
+            self.reused += 1
+        else:
+            answer = self.fresh.pop(url, None)
+            status, ctype, body, final = answer if answer and answer[0] == 200 else self.fetch_page(url)
         if self.strict and status == 200 and FIREWALL_RE.search(body[:2000]):
             return url, [], "firewall page"
         if status == 0:
@@ -559,6 +735,9 @@ class Exporter:
             kind = "text"
         else:
             kind = "binary"
+
+        if self.reuse_dir and kind == "html" and status == 200 and final == url:
+            self.keep_page(url, body)
 
         links = []
         if kind != "binary":
@@ -618,6 +797,8 @@ class Exporter:
                 self.seen.add(u)
                 frontier.append(u)
 
+        if self.reuse_dir:
+            self.plan_reuse()
         round_no = 0
         failures_path = os.path.join(self.out, ".export-failures.txt")
         open(failures_path, "w").close()
@@ -679,6 +860,8 @@ class Exporter:
         self.report()
         if self.strict:
             self.require_complete()
+        if self.reuse_dir:
+            self.save_reuse_state()
 
     def retry_failed(self):
         """One more, slow try for what failed for any reason but "not there"."""
@@ -1243,6 +1426,8 @@ def main():
                     help="For large sites: deploy nothing unless the export is complete; leave out article and tag feeds")
     ap.add_argument("--workers", type=int, default=WORKERS, help="Fetches at a time")
     ap.add_argument("--cache-dir", default="", help="Keep uploaded pictures here between builds and fetch only new ones")
+    ap.add_argument("--reuse-dir", default="", help="With --strict: keep pages here and, next time, read only what changed")
+    ap.add_argument("--full", action="store_true", help="With --reuse-dir: read every page again")
     ap.add_argument("--stats-url", default="", help="With --strict: the last good build's build-stats.json")
     ap.add_argument("--page-drop", type=float, default=1.0,
                     help="With --strict: percent of pages a build may lose before it fails; -1 = any")
@@ -1265,7 +1450,7 @@ def main():
     Exporter(a.source, a.target, a.out, a.noindex.lower() in ("1", "true", "yes"), extra, a.max_minutes,
              a.plugin_zip_base, site_dir, replaces, a.min_files, a.merge_css, a.early_hints,
              a.merge_inline_css, a.defer_js, a.drop_emoji, a.page_query,
-             a.strict, a.workers, a.cache_dir, a.stats_url, a.page_drop).run()
+             a.strict, a.workers, a.cache_dir, a.stats_url, a.page_drop, a.reuse_dir, a.full).run()
 
 
 if __name__ == "__main__":
