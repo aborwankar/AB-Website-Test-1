@@ -1,5 +1,15 @@
-# indus-readers (Phase 6)
+# Readers' service (both Indus Dictum and Dictum News)
 
-- `worker.js`, `schema.sql`: Cloudflare Worker `indus-readers` at api.indusdictum.com, D1 `indus-readers`.
-- `id-readers/`: WordPress plugin "ID Readers - By Claude" (upload as a zip).
-- Vars: `BOX`, `GOOGLE_CLIENT`, `TURNSTILE_SITE`, `FROM`, `BREVO_LIST`. Secrets (owner enters them in the Cloudflare dashboard): `BREVO_KEY`, `TURNSTILE_SECRET`.
+One code, one install per site. Nothing about readers is shared between the sites.
+
+| | Indus Dictum | Dictum News |
+| --- | --- | --- |
+| Worker and D1 | `indus-readers` | `dictum-readers` |
+| Address | api.indusdictum.com | api.dictumnews.com |
+| Turnstile widget, Brevo key and list | own | own |
+
+- `worker.js`, `schema.sql`: the Worker and its database. Run `schema.sql` again after an update; it only adds what is missing.
+- `id-readers/`: the WordPress plugin "ID Readers - By Claude" (upload as a zip). It takes the name from Site Title, and the addresses from the Site Address without `wp.`.
+- Vars: `SITE_NAME`, `DOMAIN`, `MAILS_A_DAY` (120 on each site: Brevo's free 300 a day covers both), `BOX`, `GOOGLE_CLIENT`, `TURNSTILE_SITE`, `FROM`, `BREVO_LIST`. Without `SITE_NAME` and `DOMAIN` the Worker is Indus Dictum's.
+- Secrets (owner enters them in the Cloudflare dashboard): `BREVO_KEY`, `TURNSTILE_SECRET`.
+- Polls: the Worker routes are here; the WordPress block is not built yet.
