@@ -23,6 +23,9 @@ on:
       accept_fewer:
         description: "Sites with STRICT=true only: yes = publish even if the export has fewer pages than the last good one"
         default: "no"
+      full:
+        description: "Sites with INCREMENTAL=true only: yes = read every page again, not just what changed"
+        default: "no"
       build_args:
         description: "Override: the site's BUILD_ARGS (mirror.py options); none = no options (blank = site default)"
         default: ""
@@ -117,13 +120,14 @@ jobs:
           [ "$BUILD_ARGS" = "none" ] && BUILD_ARGS=""
           [ "$TARGET_BASE" = "relative" ] && TARGET_BASE=""
           # STRICT=true: publish a complete export or nothing. PAIR=<site>: shares a server with that site.
-          STRICT=""; PAIR=""
+          STRICT=""; PAIR=""; INCREMENTAL=""
           if [ -f "sites/$SITE/site.env" ]; then
             STRICT=$(sed -n 's/^STRICT=//p' "sites/$SITE/site.env" | head -1)
             PAIR=$(sed -n 's/^PAIR=//p' "sites/$SITE/site.env" | head -1)
+            INCREMENTAL=$(sed -n 's/^INCREMENTAL=//p' "sites/$SITE/site.env" | head -1)
           fi
           {
-            echo "STRICT=$STRICT"; echo "PAIR=$PAIR"
+            echo "STRICT=$STRICT"; echo "PAIR=$PAIR"; echo "INCREMENTAL=$INCREMENTAL"
             echo "SITE=$SITE"; echo "SOURCE_URL=$SOURCE_URL"; echo "TARGET_BASE=$TARGET_BASE"
             echo "PAGES_PROJECT=$PAGES_PROJECT"; echo "NOINDEX=$NOINDEX"; echo "SITE_DIR=$SITE_DIR"
             echo "REPLACES=$REPLACES"; echo "BUILD_ARGS=$BUILD_ARGS"; echo "PAGES_BRANCH=$PAGES_BRANCH"
@@ -160,12 +164,22 @@ jobs:
           key: pictures-${{ env.SITE }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: pictures-${{ env.SITE }}-
 
+      - name: Pages kept from the last build
+        if: env.INCREMENTAL == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: page-cache
+          key: pages-${{ env.SITE }}-${{ env.PAGES_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pages-${{ env.SITE }}-${{ env.PAGES_BRANCH }}-
+
       - name: Export the WordPress site to static files
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           TM_PAGE_PASSWORD: ${{ secrets.TM_PAGE_PASSWORD }}
           ACCEPT_FEWER: ${{ inputs.accept_fewer }}
+          FULL: ${{ inputs.full || github.event.client_payload.full }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
         run: |
           args=()
           IFS='|' read -ra pairs <<< "$REPLACES"
@@ -178,6 +192,11 @@ jobs:
             host="$PAGES_PROJECT.pages.dev"; [ "$PAGES_BRANCH" = "main" ] || host="$PAGES_BRANCH.$host"
             args+=(--strict --workers 3 --max-minutes 150 --cache-dir picture-cache --stats-url "https://$host/build-stats.json")
             [ "$ACCEPT_FEWER" = "yes" ] && args+=(--page-drop -1)
+            if [ "$INCREMENTAL" = "true" ]; then
+              args+=(--reuse-dir page-cache)
+              # A retry reads everything: the kept pages may be what failed it
+              if [ "$FULL" = "yes" ] || [ "$ATTEMPT" != "1" ]; then args+=(--full); fi
+            fi
           fi
           args+=("${build[@]}" --early-hints)
           python3 -I scripts/mirror.py --source "$SOURCE_URL" --target "$TARGET_BASE" --out site \
@@ -288,6 +307,14 @@ jobs:
             npx --yes wrangler@4 pages project create "$PAGES_PROJECT" --production-branch=main || true
             deploy
           fi
+
+      # Only after the site went out: a failed build leaves the last good pages in place
+      - name: Keep the pages for the next build
+        if: env.INCREMENTAL == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: page-cache
+          key: pages-${{ env.SITE }}-${{ env.PAGES_BRANCH }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check the admin-ajax stub answers (sites with Pages Functions only)
         run: |
