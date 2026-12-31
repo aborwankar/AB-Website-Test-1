@@ -5,7 +5,7 @@ const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const hex = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 // Only the browser makers' own push services: nobody can make this service call another address.
-const HOSTS = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+const HOSTS = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com|jmt\d+\.google\.com)$/;
 const TOPIC = /^(all|writer:[a-z0-9_-]{1,60}|section:[a-z0-9_-]{1,60}|reply:\d{1,12})$/;
 const EC = { name: 'ECDSA', namedCurve: 'P-256' };
 export const BATCH = 40; // a free Worker may make 50 outside calls per request
