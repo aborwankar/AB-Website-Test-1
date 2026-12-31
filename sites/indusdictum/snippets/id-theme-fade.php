@@ -1,6 +1,6 @@
 <?php
 // ID Theme Fade - By Claude
-// Display menu (Light, Dark, Black) and 0.3 s fade. First visit follows the device's light/dark setting.
+// Display menu (Light, Dark, Black) and 0.3 s fade. Everyone starts in Light.
 add_action( 'wp_head', function () {
 	?>
 <style>
@@ -14,8 +14,8 @@ html:root.id-dark.id-black{--wp--preset--color--base:#000;--wp--preset--color--c
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:ease}
 </style>
 <script>
-/* before the page paints: the saved choice, or the device's light/dark setting on a first visit; paper on */
-(function(c){var s={};try{s=localStorage}catch(e){}var d=s.idDark;c.toggle('id-dark',d==='1'||(!d&&matchMedia('(prefers-color-scheme: dark)').matches));c.toggle('id-black',d==='1'&&s.idBlack==='1');c.toggle('nopaper',s.idPaper==='0')})(document.documentElement.classList)
+/* before the page paints: the saved choice, or Light on a first visit; paper on */
+(function(c){var s={};try{s=localStorage}catch(e){}var d=s.idDark;c.toggle('id-dark',d==='1');c.toggle('id-black',d==='1'&&s.idBlack==='1');c.toggle('nopaper',s.idPaper==='0')})(document.documentElement.classList)
 </script>
 	<?php
 }, 99 );
@@ -27,8 +27,7 @@ add_action( 'wp_footer', function () {
 	var r=document.documentElement,btn=null,s;
 	function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
 	function put(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-	var sys=matchMedia('(prefers-color-scheme: dark)');
-	function read(){var d=get('idDark'),dark=d==='1'||(!d&&sys.matches);s={t:!dark?'light':d==='1'&&get('idBlack')==='1'?'black':'dark',paper:get('idPaper')!=='0'}}
+	function read(){var d=get('idDark'),dark=d==='1';s={t:!dark?'light':d==='1'&&get('idBlack')==='1'?'black':'dark',paper:get('idPaper')!=='0'}}
 	var p=document.createElement('div');
 	p.className='id-dp';p.hidden=true;p.setAttribute('role','dialog');p.setAttribute('aria-label','Display');
 	p.innerHTML='<b>Theme</b><div class="seg"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="black">Black</button></div>';
@@ -57,7 +56,6 @@ add_action( 'wp_footer', function () {
 	addEventListener('keydown',function(e){if(e.key==='Escape'&&!p.hidden){close();btn.focus()}});
 	addEventListener('scroll',close,{passive:true});
 	addEventListener('pageshow',function(){read();draw()});
-	if(sys.addEventListener)sys.addEventListener('change',function(){read();draw()});
 })();
 </script>
 	<?php
