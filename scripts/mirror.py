@@ -24,6 +24,7 @@ import json
 import os
 import shutil
 import posixpath
+import html
 import re
 import sys
 import time
@@ -1346,8 +1347,28 @@ class Exporter:
             log(f"Early Hints: {len(hints)} Link headers on /")
         if self.noindex:
             rules.insert(0, "/*\n  X-Robots-Tag: noindex\n")
+        rules += self.write_essay_feed()
         with open(os.path.join(self.out, "_headers"), "w", encoding="utf-8") as f:
             f.write("\n".join(rules))
+
+    def write_essay_feed(self):
+        """sites/<site>/essay-feed.txt names an origin that may read /latest-essay.json: the essay on the
+        home page's cover (title, summary, writer, address, drawing or picture). Returns the _headers rule."""
+        flag = os.path.join(self.site_dir, "essay-feed.txt")
+        home = os.path.join(self.out, "index.html")
+        if not (os.path.exists(flag) and os.path.exists(home)):
+            return []
+        with open(flag, encoding="utf-8") as f:
+            origin = f.read().strip()
+        with open(home, encoding="utf-8", errors="replace") as f:
+            essay = essay_from_home(f.read())
+        if not essay:
+            log("WARNING: no cover found on the home page; latest-essay.json not written")
+            return []
+        with open(os.path.join(self.out, "latest-essay.json"), "w", encoding="utf-8") as f:
+            json.dump(essay, f, ensure_ascii=False)
+        log("Wrote latest-essay.json")
+        return [f"/latest-essay.json\n  Access-Control-Allow-Origin: {origin}\n  Cache-Control: no-cache\n"]
 
     def early_hint_links(self):
         """Link headers for the home page, copied from tags it already has in <head>: the
@@ -1400,6 +1421,42 @@ class Exporter:
         if len(self.saved) < self.min_files:
             sys.exit(f"ERROR: only {len(self.saved)} files exported (minimum {self.min_files}); the server probably "
                      "answered with a firewall/challenge page. Nothing deployed; the current site stays as it is.")
+
+
+def essay_from_home(page):
+    """The cover of The Cover theme (indus-cover, idc_cover in inc/render.php) as plain data."""
+    m = re.search(r'<section class="cover[^"]*"([^>]*)>(.*?)</section>', page, re.S)
+    if not m:
+        return None
+    attrs, body = m.groups()
+    def text(pattern):
+        x = re.search(pattern, body, re.S)
+        return html.unescape(re.sub(r"<[^>]+>", "", x.group(1))).strip() if x else ""
+    def script(ident):
+        x = re.search(r'<script\b[^>]*\bid="' + ident + r'-js"[^>]*\bsrc="([^"]+)"', page)
+        return html.unescape(x.group(1)) if x else ""
+    link = re.search(r'<a href="([^"]+)"><span class="lines">([^<]*)', body)
+    minutes = re.search(r"(\d+) minute", link.group(2)) if link else None
+    ground = re.search(r"--cv:(#[0-9a-fA-F]{3,8})", attrs)
+    essay = {"title": text(r"<h1[^>]*>(.*?)</h1>"), "summary": text(r"<p>(.*?)</p>"), "writer": text(r'<p class="by">(.*?)</p>'),
+             "minutes": int(minutes.group(1)) if minutes else 0, "url": html.unescape(link.group(1)) if link else "",
+             "ground": ground.group(1) if ground else "#7a1530"}
+    canvas = re.search(r"<canvas\b([^>]*)>", body)
+    img = re.search(r"<img\b[^>]*>", body)
+    if canvas and 'class="flw"' in canvas.group(1):
+        essay["art"] = {"kind": "special", "js": script(r"idc-draw-[a-z0-9-]+")}
+    elif canvas:
+        data = {k: html.unescape(v) for k, v in re.findall(r'data-([a-z]+)="([^"]*)"', canvas.group(1))}
+        essay["art"] = {"kind": "drawn", "js": script("idc-covers"), "data": data}
+    elif img:
+        src = re.search(r'\ssrc="([^"]+)"', img.group(0))
+        dye = re.search(r"url\(#(dye-[a-z]+)\)", img.group(0))
+        tables = []
+        if dye:
+            flt = re.search(r'<filter id="' + dye.group(1) + r'".*?</filter>', page, re.S)
+            tables = re.findall(r'tableValues="([0-9. ]+)"', flt.group(0)) if flt else []
+        essay["art"] = {"kind": "photo", "img": html.unescape(src.group(1)) if src else "", "dye": tables}
+    return essay if essay["title"] and essay["url"] else None
 
 
 def main():

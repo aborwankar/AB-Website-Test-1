@@ -50,6 +50,13 @@ add_action( 'idr_tick', function () {
 		$plain = function ( $s ) {
 			return html_entity_decode( wp_strip_all_tags( $s ), ENT_QUOTES, 'UTF-8' );
 		};
+		// a site may choose its own (Dictum News: Top news and sections)
+		$topics = apply_filters( 'idr_alert_topics', $topics, $p );
+		if ( ! $topics ) {
+			update_post_meta( $p->ID, '_idr_alerted', time() );
+			unset( $q[ $id ] );
+			break;
+		}
 		for ( $i = 0; $i < 10; $i++ ) {
 			$r = idr_call( '/wp/alert', array(
 				'id'     => 'post-' . $p->ID,
