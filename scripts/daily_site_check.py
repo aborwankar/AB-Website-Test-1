@@ -30,6 +30,10 @@ SITES = {
     "prenupindia": {"disclaimer": True, "forms": ["/contact/"]},
     "dictummedia": {"disclaimer": False, "forms": ["/contact/"]},
     "ankurborwankar": {"disclaimer": False, "forms": []},
+    # forms: none, because their forms send to the readers' service and would really be sent.
+    "indusdictum": {"disclaimer": False, "forms": [], "menu": False},
+    # sample: browser checks open every other page but only the newest articles (there are about 1,700)
+    "dictumnews": {"disclaimer": False, "forms": [], "sample": 40, "menu": False},
 }
 WIDTHS = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1440, 900)}
 UA = "Mozilla/5.0 (compatible; DailySiteCheck/1.0)"
@@ -326,7 +330,11 @@ def check(site, out):
     step("caching", check_caching, base, bad)
     step("certificate", check_certificate, f"{site}.com", bad)
     print("pages on phone, tablet and desktop", flush=True)
-    jobs = [("Chrome", d, base, pages) for d in WIDTHS] + [("Safari", "phone", base, pages)]
+    shown, n = pages, SITES[site].get("sample")
+    if n:
+        dated = [u for u in pages if re.match(r"/\d{4}/\d\d/\d\d/", path_of(u))]
+        shown = sorted(set(pages) - set(dated)) + sorted(dated, key=path_of, reverse=True)[:n]
+    jobs = [("Chrome", d, base, shown) for d in WIDTHS] + [("Safari", "phone", base, shown)]
     with multiprocessing.get_context("spawn").Pool(len(jobs)) as pool:
         for found in pool.imap(device_pass, jobs):
             for f in found:
@@ -336,7 +344,8 @@ def check(site, out):
         chromium = p.chromium.launch()
         ctx = step("disclaimer", check_disclaimer, chromium, base, bad) if SITES[site]["disclaimer"] else None
         ctx = ctx or chromium.new_context()
-        for device in ("phone", "desktop"):
+        # menu: False for the sites whose own themes have no menu of the kind this looks for
+        for device in ("phone", "desktop") if SITES[site].get("menu", True) else ():
             step(f"{device} menu", check_menu, ctx, device, base, bad)
         for path in SITES[site]["forms"]:
             step(f"form {path}", check_form, ctx, base + path, bad)

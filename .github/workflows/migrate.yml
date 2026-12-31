@@ -156,7 +156,7 @@ jobs:
         env:
           CPANEL_URL: ${{ secrets.CPANEL_URL }}
           CPANEL_USER: ${{ secrets.CPANEL_USER }}
-          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+          CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN || secrets.CPANEL_TOKEN }}
           AB_STATIC_GH_TOKEN: ${{ inputs.phase == 'wp-token' && secrets.AB_STATIC_GH_TOKEN || '' }}
           DOMAIN: ${{ inputs.domain }}
           PHASE: ${{ inputs.phase }}
