@@ -26,7 +26,6 @@ a:hover>.lines,.lines:hover,button:hover>.lines{background-size:100% 1.5px,100% 
 .cover .say{grid-area:1/1;align-self:end;padding:110px 0 clamp(36px,6vh,72px) var(--g);position:relative}
 .cover h1{font-size:clamp(56px,8.6vw,138px);line-height:.9;margin:0 0 .28em -.03em}
 .cover p{max-width:30em}.cover .by{margin:18px 0 26px;color:var(--blush)}
-@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.cover{animation:fold linear both;animation-timeline:view();animation-range:exit 0% exit 100%}@keyframes fold{to{clip-path:inset(0 7vw 0 7vw round 0 0 6px 6px)}}}}
 .band{padding:clamp(64px,9vw,136px) var(--g)}
 /* a cover made from a photograph: the picture is dyed by the page, no extra files. --cv is the cover's own ground */
 .cover.pic{background-color:var(--cv)}.cover .plate{grid-area:1/2;contain:size;width:100%;height:100%;object-fit:cover;display:block}
