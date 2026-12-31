@@ -11,6 +11,7 @@ Last updated 31 Dec 2026. Shared build setup: `docs/SITES-CONTEXT.md`. Live sinc
 | Build | `deploy.yml` (`site.env`: `LIVE=true`, `STRICT`, `PAIR=dictumnews`, `INCREMENTAL`) |
 | Publish | Saving in WordPress rebuilds the site (snippet 50227, `wordpress/indusdictum/`) |
 | Readers | Plugin "ID Readers - By Claude", Worker and D1 `indus-readers`, api.indusdictum.com (`readers/`) |
+| Essay feed | Build writes `/latest-essay.json` for dictumnews.com (`essay-feed.txt`) |
 | Domain | Renew by 24 Mar 2027 |
 
 ## Rules
