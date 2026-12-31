@@ -320,7 +320,7 @@ function idc_render_after( $a, $c, $block ) {
 	if ( id_staff_id() !== $u ) {
 		$bio  = get_the_author_meta( 'description', $u );
 		$role = get_user_meta( $u, 'id_role', true );
-		$out .= '<div class="bio">' . idc_face( $u, 150 ) . '<div><h3>' . esc_html( $name ) . '</h3><p>' . esc_html( $bio ? $bio : $role ) . '</p></div></div>';
+		$out .= '<div class="bio">' . idc_face( $u, 150 ) . '<div><h2>' . esc_html( $name ) . '</h2><p>' . esc_html( $bio ? $bio : $role ) . '</p></div></div>';
 	}
 	$out .= '<div class="acts">' . ( idc_alerts_on() ? '<button type="button" data-follow="' . esc_attr( get_the_author_meta( 'user_nicename', $u ) ) . '"><span class="lines">Follow this writer</span></button>' : '' )
 		. '<a href="' . esc_url( get_author_posts_url( $u ) ) . '"><span class="lines">All essays by ' . esc_html( $name ) . '</span></a></div>';
