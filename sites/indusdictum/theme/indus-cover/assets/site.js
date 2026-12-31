@@ -27,6 +27,36 @@ if (text) {
 	prog();
 }
 $$('[data-act=listen]').forEach(function (b) { b.hidden = !speech; });
+// desktop: once the cover has scrolled away, a small copy of it stays beside the essay
+var hero = $('.art .cover');
+if (hero && text && $('h1', hero)) {
+	var wrap = d.createElement('div'), side = d.createElement('aside'), card = d.createElement('a');
+	wrap.className = 'reading';
+	side.className = 'stick';
+	card.href = '#';
+	card.setAttribute('aria-label', 'Back to the cover');
+	card.style.cssText = hero.style.cssText;
+	var art = $('canvas, img', hero), mini = art && d.createElement(art.tagName);
+	if (mini) { mini.setAttribute('aria-hidden', 'true'); card.appendChild(mini); }
+	if (mini && art.tagName === 'IMG') { mini.alt = ''; mini.style.filter = art.style.filter; card.className = 'photo'; }
+	var line = function (tag, t) { var e = d.createElement(tag); e.textContent = t; card.appendChild(e); };
+	line('b', $('h1', hero).textContent);
+	line('small', (($('.by a', hero) || {}).textContent || ''));
+	card.addEventListener('click', function (e) { e.preventDefault(); scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); });
+	text.parentNode.insertBefore(wrap, text);
+	side.appendChild(card);
+	wrap.appendChild(side);
+	wrap.appendChild(text);
+	new IntersectionObserver(function (es) {
+		var e = es[es.length - 1], on = !e.isIntersecting && e.boundingClientRect.top < 0;
+		if (on && mini) {
+			if (art.tagName === 'IMG') mini.src = art.currentSrc || art.src;
+			else if (art.width) { mini.width = art.width; mini.height = art.height; mini.getContext('2d').drawImage(art, 0, 0); }
+		}
+		wrap.classList.toggle('stuck', on);
+	}, { rootMargin: '-60px 0px 0px 0px' }).observe(hero);
+}
+
 var here = tools && { u: location.pathname, t: (($('h1') || {}).textContent || '').trim() };
 var isSaved = function () { return get('idSaved', []).some(function (s) { return s.u === here.u; }); };
 var mark = function () {
