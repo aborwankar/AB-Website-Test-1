@@ -32,7 +32,7 @@ Once the VM runs, delete the API key in Oracle and these five secrets.
 
 ## Origin certificates (no private key leaves the server)
 1. Download artifact `origin-csr` from the workflow run.
-2. For each CSR (five hosts: four `wp.` hosts and one `mcb.` host): Cloudflare > the zone > SSL/TLS > Origin Server > Create certificate > "Use my private key and CSR".
+2. For each CSR (seven hosts: the six `wp.` hosts and the `mcb.` host, all listed in `HOSTS` in `setup.sh`): Cloudflare > the zone > SSL/TLS > Origin Server > Create certificate > "Use my private key and CSR".
 3. Commit each certificate as `certs/wp.<domain>.pem` and run the workflow again.
 4. SSL mode Full (strict) and the `wp.` DNS records change in phase 3, after the owner's yes.
 
