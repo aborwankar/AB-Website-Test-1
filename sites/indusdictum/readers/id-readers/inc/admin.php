@@ -124,6 +124,11 @@ function idr_page() {
 	$form( 'now', 'Collect now' );
 	$form( 'polls', idr_polls_on() ? 'Switch polls off' : 'Switch polls on' );
 	echo '<p>Polls are <b>' . ( idr_polls_on() ? 'on' : 'off' ) . '</b>.</p>';
+	$form( 'alerts', idr_alerts_on() ? 'Switch alerts off' : 'Switch alerts on' );
+	if ( idr_alerts_on() ) {
+		$form( 'testalert', 'Send a test alert to everyone signed up' );
+	}
+	echo '<p>Alerts are <b>' . ( idr_alerts_on() ? 'on' : 'off' ) . '</b>. After switching, the public site shows it from its next full build.</p>';
 	echo '<p>To close one article’s comments: edit it &gt; Discussion. To block words or people: Settings &gt; Discussion &gt; Disallowed comment keys.</p></div>';
 }
 add_action( 'admin_post_idr_do', function () {
@@ -143,6 +148,13 @@ add_action( 'admin_post_idr_do', function () {
 	}
 	if ( 'polls' === ( $_POST['do'] ?? '' ) ) {
 		update_option( 'idr_polls_on', idr_polls_on() ? 0 : 1 );
+	}
+	if ( 'alerts' === ( $_POST['do'] ?? '' ) ) {
+		update_option( 'idr_alerts', idr_alerts_on() ? '0' : '1' );
+		delete_option( 'idr_alert_queue' ); // nothing published while off is sent later
+	}
+	if ( 'testalert' === ( $_POST['do'] ?? '' ) && idr_alerts_on() ) {
+		idr_call( '/wp/alert', array( 'id' => 'test-' . time(), 'title' => 'Test alert', 'body' => 'This is how a new essay will arrive.', 'url' => '/', 'topics' => array( 'all' ) ) );
 	}
 	idr_tick();
 	wp_safe_redirect( admin_url( 'options-general.php?page=id-readers' ) );

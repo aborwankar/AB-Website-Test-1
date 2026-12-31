@@ -1,0 +1,34 @@
+import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import vm from 'node:vm'; import assert from 'node:assert';
+const { alerts, BATCH } = await import('./alerts.js');
+const db = new DatabaseSync(':memory:'); db.exec(fs.readFileSync(new URL('schema.sql', import.meta.url), 'utf8'));
+const st = (q, a = []) => ({ bind: (...b) => st(q, b), first: async () => db.prepare(q).get(...a) ?? null, all: async () => ({ results: db.prepare(q).all(...a) }), run: async () => ({ meta: { changes: Number(db.prepare(q).run(...a).changes) } }) });
+const env = { DB: { prepare: q => st(q), batch: async l => { for (const s of l) await s.run(); } } }, o = { site: 'https://indusdictum.com', contact: 'mailto:contact@indusdictum.com' };
+const go = async (m, p, b, wp) => { const r = await alerts(new Request('https://api.test' + p, { method: m, body: b && JSON.stringify(b) }), env, { ...o, wp }); return r && { s: r.status, j: await r.json() }; };
+const calls = []; let goneFor = ''; globalThis.fetch = async (u, i) => { calls.push([u, i]); if (u.includes('throws')) throw new Error('down'); return new Response(null, { status: u === goneFor ? 410 : 201 }); };
+const k1 = (await go('GET', '/alerts/key')).j.key, k2 = (await go('GET', '/alerts/key')).j.key; assert.equal(k1, k2); assert.equal(Buffer.from(k1, 'base64url').length, 65);
+for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://127.0.0.1/', '']) assert.equal((await go('POST', '/alerts/on', { endpoint: bad, topics: ['all'] })).s, 400, bad);
+assert.equal((await go('POST', '/alerts/on', { endpoint: 'https://web.push.apple.com/a', topics: ['nonsense'] })).s, 400);
+for (let i = 0; i < 90; i++) await go('POST', '/alerts/on', { endpoint: 'https://fcm.googleapis.com/fcm/send/' + i, topics: ['all', 'writer:ramani'] });
+await go('POST', '/alerts/on', { endpoint: 'https://web.push.apple.com/kher', topics: ['writer:kher'] }); await go('POST', '/alerts/on', { endpoint: 'https://updates.push.services.mozilla.com/throws', topics: ['all'] });
+goneFor = 'https://fcm.googleapis.com/fcm/send/7';
+const a = { id: 'post-1', title: 'T', body: 'B', url: '/2027/01/04/x/', topics: ['all', 'writer:ramani'] };
+assert.equal((await go('POST', '/wp/alert', a, false)).s, 403); assert.equal(calls.length, 0);
+assert.equal((await go('POST', '/wp/alert', { ...a, url: '//evil.example' }, true)).s, 400);
+let next = '', sent = 0, gone = 0, n = 0; do { const r = (await go('POST', '/wp/alert', { ...a, next }, true)).j; sent += r.sent; gone += r.gone; next = r.next; n++; } while (next);
+assert.deepEqual([sent, gone, n, calls.length], [89, 1, 3, 91]); assert.equal(new Set(calls.map(c => c[0])).size, 91); assert(!calls.some(c => c[0].includes('kher')));
+assert.equal((await go('POST', '/wp/alert', a, true)).j.already, true); assert.equal(calls.length, 91);
+assert.equal(db.prepare("SELECT count(*) n FROM alert_subs").get().n, 91);
+// the signature is one the push services will accept
+const [, t, k] = calls[0][1].headers.Authorization.match(/^vapid t=(.+), k=(.+)$/), [h, p, s] = t.split('.'); assert.equal(k, k1);
+const pub = await crypto.subtle.importKey('raw', Buffer.from(k, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+assert(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, Buffer.from(s, 'base64url'), Buffer.from(h + '.' + p))); const c = JSON.parse(Buffer.from(p, 'base64url')); assert.equal(c.aud, 'https://fcm.googleapis.com'); assert(c.exp - Date.now() / 1000 <= 86400);
+await go('POST', '/alerts/off', { endpoint: 'https://web.push.apple.com/kher' }); assert.equal(db.prepare("SELECT count(*) n FROM alert_topics WHERE topic='writer:kher'").get().n, 0);
+assert.equal(await go('GET', '/search'), null);
+// service worker: shows the words from the service, and still shows something when that fails; opens only this site
+const L = {}, shown = [], opened = []; let up = true; const cl = { matchAll: async () => [], openWindow: async u => opened.push(u), claim() {} };
+const ctx = { self: { addEventListener: (e, f) => L[e] = f }, registration: { showNotification: async (...x) => shown.push(x) }, clients: cl, location: { origin: 'https://indusdictum.com' }, URL, fetch: async () => { if (!up) throw 0; return new Response(JSON.stringify((await go('GET', '/alerts/latest')).j)); }, caches: {}, skipWaiting() {} };
+vm.runInNewContext(fs.readFileSync(new URL('../static/sw.js', import.meta.url), 'utf8'), ctx);
+const ev = async (n, x = {}) => { let w; L[n]({ waitUntil: p => w = p, ...x }); await w; };
+await ev('push'); up = false; await ev('push'); assert.equal(shown[0][0], 'T'); assert.equal(shown[0][1].data.url, 'https://indusdictum.com/2027/01/04/x/'); assert.equal(shown[1][0], 'Indus Dictum');
+for (const url of ['https://indusdictum.com/2027/01/04/x/', 'https://evil.example/']) await ev('notificationclick', { notification: { close() {}, data: { url } } }); assert.deepEqual(opened, ['https://indusdictum.com/2027/01/04/x/', 'https://indusdictum.com/']);
+console.log('all alert checks passed');

@@ -68,7 +68,7 @@ function idc_render_panels() {
 	if ( idc_alerts_on() ) {
 		$out .= '<dialog id="alerts" aria-label="Alerts"><h2>Get an alert when an essay is published</h2><form data-alerts>'
 			. '<label><input type="checkbox" name="all" checked>Every new essay</label><label><input type="checkbox" name="writers">Only writers I follow</label><label><input type="checkbox" name="replies">Replies to essays I have read</label>'
-			. '<button class="btn" type="submit">Turn on alerts</button></form><p>On an iPhone, add Indus Dictum to your Home Screen first. You can switch alerts off here at any time.</p><p>' . $x . '</p></dialog>';
+			. '<button class="btn" type="submit">Turn on alerts</button> <button type="button" data-alerts-off hidden>Switch alerts off</button><p data-alerts-msg role="status"></p></form><p>On an iPhone, add Indus Dictum to your Home Screen first. You can switch alerts off here at any time.</p><p>' . $x . '</p></dialog>';
 	}
 	return $out;
 }
