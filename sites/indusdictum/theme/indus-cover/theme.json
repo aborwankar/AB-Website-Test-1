@@ -1,0 +1,113 @@
+{
+ "$schema": "https://schemas.wp.org/trunk/theme.json",
+ "version": 3,
+ "settings": {
+  "color": {
+   "palette": [
+    {
+     "slug": "base",
+     "name": "Paper",
+     "color": "#f8f7f5"
+    },
+    {
+     "slug": "contrast",
+     "name": "Ink",
+     "color": "#1f1115"
+    },
+    {
+     "slug": "muted",
+     "name": "Grey text",
+     "color": "#6d5257"
+    },
+    {
+     "slug": "line",
+     "name": "Rule",
+     "color": "#e2d5d5"
+    },
+    {
+     "slug": "tint",
+     "name": "Tint",
+     "color": "#f6cdd2"
+    },
+    {
+     "slug": "accent",
+     "name": "Red",
+     "color": "#7a1530"
+    },
+    {
+     "slug": "deep",
+     "name": "Deep red",
+     "color": "#5c0d22"
+    }
+   ]
+  },
+  "typography": {
+   "fontFamilies": [
+    {
+     "slug": "serif",
+     "name": "Text",
+     "fontFamily": "'Tiro Devanagari Hindi',Georgia,serif",
+     "fontFace": [
+      {
+       "fontFamily": "Tiro Devanagari Hindi",
+       "fontWeight": "400",
+       "fontStyle": "normal",
+       "fontDisplay": "swap",
+       "src": [
+        "file:./assets/fonts/tiro.woff2"
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "slab",
+     "name": "Headlines",
+     "fontFamily": "'Libre Caslon Display',Didot,Georgia,serif",
+     "fontFace": [
+      {
+       "fontFamily": "Libre Caslon Display",
+       "fontWeight": "400",
+       "fontStyle": "normal",
+       "fontDisplay": "swap",
+       "src": [
+        "file:./assets/fonts/caslon.woff2"
+       ]
+      }
+     ]
+    },
+    {
+     "slug": "ui",
+     "name": "Labels",
+     "fontFamily": "'Tiro Devanagari Hindi',Georgia,serif"
+    }
+   ]
+  }
+ },
+ "styles": {
+  "typography": {
+   "fontFamily": "var(--wp--preset--font-family--serif)",
+   "fontSize": "18px",
+   "lineHeight": "1.6"
+  },
+  "spacing": {
+   "padding": {
+    "left": "0px",
+    "right": "0px"
+   }
+  },
+  "elements": {
+   "heading": {
+    "typography": {
+     "fontFamily": "var(--wp--preset--font-family--slab)",
+     "fontWeight": "400",
+     "lineHeight": "1.05"
+    }
+   },
+   "link": {
+    "color": {
+     "text": "inherit"
+    }
+   }
+  }
+ }
+}
