@@ -7,6 +7,8 @@ const go = async (m, p, b, wp) => { const r = await alerts(new Request('https://
 const calls = []; let goneFor = ''; globalThis.fetch = async (u, i) => { calls.push([u, i]); if (u.includes('throws')) throw new Error('down'); return new Response(null, { status: u === goneFor ? 410 : 201 }); };
 const k1 = (await go('GET', '/alerts/key')).j.key, k2 = (await go('GET', '/alerts/key')).j.key; assert.equal(k1, k2); assert.equal(Buffer.from(k1, 'base64url').length, 65);
 for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com:8443/x', 'https://127.0.0.1/', '']) assert.equal((await go('POST', '/alerts/on', { endpoint: bad, topics: ['all'] })).s, 400, bad);
+for (const bad of ['https://www.google.com/x', 'https://jmt17.google.com.evil.example/x']) assert.equal((await go('POST', '/alerts/on', { endpoint: bad, topics: ['all'] })).s, 400, bad);
+assert.equal((await go('POST', '/alerts/on', { endpoint: 'https://jmt17.google.com/fcm/send/new', topics: ['all'] })).s, 200); await go('POST', '/alerts/off', { endpoint: 'https://jmt17.google.com/fcm/send/new' });
 assert.equal((await go('POST', '/alerts/on', { endpoint: 'https://web.push.apple.com/a', topics: ['nonsense'] })).s, 400);
 for (let i = 0; i < 90; i++) await go('POST', '/alerts/on', { endpoint: 'https://fcm.googleapis.com/fcm/send/' + i, topics: ['all', 'writer:ramani'] });
 await go('POST', '/alerts/on', { endpoint: 'https://web.push.apple.com/kher', topics: ['writer:kher'] }); await go('POST', '/alerts/on', { endpoint: 'https://updates.push.services.mozilla.com/throws', topics: ['all'] });
