@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ID Readers - By Claude
  * Description: Comments, reader forms, newsletter box, search and most read. WordPress collects from this site's readers' service on Cloudflare and publishes approved comments back to it.
- * Version: 1.2
+ * Version: 1.3
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -39,6 +39,7 @@ require __DIR__ . '/inc/sync.php';
 require __DIR__ . '/inc/admin.php';
 require __DIR__ . '/inc/front.php';
 require __DIR__ . '/inc/poll.php';
+require __DIR__ . '/inc/alerts.php';
 
 register_activation_hook( __FILE__, function () {
 	global $wpdb;

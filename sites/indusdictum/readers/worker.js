@@ -4,6 +4,8 @@
 // Vars: BOX (SHA-256 of the key WordPress made), GOOGLE_CLIENT, TURNSTILE_SITE, FROM, BREVO_LIST,
 // SITE_NAME, DOMAIN, MAILS_A_DAY (all sites share Brevo's 300 a day).
 // Secrets, entered by the owner: BREVO_KEY, TURNSTILE_SECRET.
+import { alerts } from "./alerts.js";
+
 const MIN = 60e3, DAY = 864e5, MAX_TEXT = 1500, MAX_BYTES = 20000, MAX_WAITING = 2000;
 const FORMS = ["letter", "tip", "correction", "writeforus"];
 const LINK = /(https?:\/\/|www\.|\b[\w-]+\.(com|net|org|in|info|xyz|ru|io|co)\b)/i;
@@ -298,6 +300,21 @@ export default {
         await limit(env, "stop:" + await visitor(req, env), 10, 10 * MIN);
         await hold(env, "stop", { id: url.searchParams.get("c") | 0, key: clean(url.searchParams.get("k"), 64) });
         return page(env, "Done", "<p>You won’t get more mails about that comment.</p>");
+      }
+      if (path.startsWith("/alerts/") || path === "/wp/alert") {
+        let wp = false;
+        if (path === "/wp/alert") {
+          const key = req.headers.get("X-Readers-Key") || "";
+          wp = /^[0-9a-f]{64}$/.test(key) && await hash(key) === env.BOX;
+        } else if (req.method === "POST") {
+          if (!cors["Access-Control-Allow-Origin"]) return json({ ok: false }, 403);
+          if (Number(req.headers.get("Content-Length")) > MAX_BYTES) return json({ ok: false }, 413);
+          await limit(env, "alert:" + await visitor(req, env), 30, 10 * MIN);
+        }
+        const r = await alerts(req, env, { site: `https://${domain(env)}`, contact: `mailto:contact@${domain(env)}`, wp });
+        if (!r) return json({ ok: false }, 404);
+        for (const [k, v] of Object.entries(cors)) r.headers.set(k, v);
+        return r;
       }
       if (path.startsWith("/wp/")) {
         const key = req.headers.get("X-Readers-Key") || "";

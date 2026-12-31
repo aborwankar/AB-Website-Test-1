@@ -17,6 +17,61 @@ if (!still.matches) {
 	var ro = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
 	$$('.rise').forEach(function (e) { if (e.getBoundingClientRect().top > innerHeight) { e.classList.add('wait'); ro.observe(e); } });
 }
+// web app and alerts: only the public copy has these files, the editing copy at wp. does not
+if (!/^wp\./.test(location.hostname)) {
+	[['manifest', '/indusdictum.webmanifest'], ['apple-touch-icon', '/icons/apple-touch-icon.png']].forEach(function (l) { var n = d.createElement('link'); n.rel = l[0]; n.href = l[1]; d.head.appendChild(n); });
+	if (navigator.serviceWorker) navigator.serviceWorker.register('/sw.js').catch(function () {});
+}
+var form = $('form[data-alerts]'), mod, api = (window.idr || {}).api;
+var load = function () { return mod ? Promise.resolve(mod) : import('/alerts.js?v=1').then(function (m) { return (mod = m); }); };
+var msg = function (t) { $('[data-alerts-msg]').textContent = t; };
+var topics = function (p) {
+	var t = p.all ? ['all'] : [];
+	if (p.writers) get('idFollow', []).slice(0, 20).forEach(function (s) { t.push('writer:' + s); });
+	if (p.replies) get('idRead', []).slice(0, 29).forEach(function (n) { t.push('reply:' + n); });
+	return t;
+};
+// tell the service again after a reader follows a writer or reads another essay
+var resync = function () {
+	var p = get('idAlerts', null);
+	if (p) load().then(function (m) { if (window.Notification && Notification.permission === 'granted') return topics(p).length ? m.on(api, topics(p)) : m.off(api); }).catch(function () {});
+};
+var panel = function () {
+	var p = get('idAlerts', null);
+	$('[data-alerts-off]').hidden = !p;
+	$('[type=submit]', form).textContent = p ? 'Save choices' : 'Turn on alerts';
+	load().then(function (m) { if (m.state() !== 'ready') msg(m.words[m.state()]); }).catch(function () {});
+};
+var follows = function () {
+	$$('[data-follow]').forEach(function (b) {
+		var on = get('idFollow', []).indexOf(b.dataset.follow) > -1;
+		$('span', b).textContent = on ? 'Following' : 'Follow this writer';
+		b.setAttribute('aria-pressed', on);
+	});
+};
+if (form) {
+	var boxes = form.elements, was = get('idAlerts', null);
+	if (was) ['all', 'writers', 'replies'].forEach(function (k) { boxes[k].checked = !!was[k]; });
+	follows();
+	var post = (window.idr || {}).post, read = get('idRead', []);
+	if (post && read[0] !== post) {
+		put('idRead', [post].concat(read.filter(function (n) { return n !== post; })).slice(0, 50));
+		if (was && was.replies) resync();
+	}
+	var fail = function (e) { msg(e instanceof TypeError ? 'That didn’t work. Please try again.' : e.message); };
+	var stop = function () { return load().then(function (m) { return m.off(api); }).then(function () { put('idAlerts', null); panel(); msg('Alerts are off.'); }, fail); };
+	$('[data-alerts-off]').addEventListener('click', stop);
+	form.addEventListener('submit', function (e) {
+		e.preventDefault();
+		var p = { all: boxes.all.checked, writers: boxes.writers.checked, replies: boxes.replies.checked };
+		if (!p.all && !p.writers && !p.replies) return void stop();
+		if (!topics(p).length) return msg(p.writers ? 'Follow a writer first: the button is under each essay.' : 'Read an essay first, then switch this on.');
+		// loaded when the panel opened, so the browser still sees this as the reader's own press
+		if (!mod) return void load().then(function () { msg('Press the button once more.'); }, fail);
+		mod.on(api, topics(p)).then(function () { put('idAlerts', p); panel(); msg('Alerts are on.'); }, fail);
+	});
+}
+
 $$('dialog').forEach(function (g) { g.addEventListener('click', function (e) { if (e.target === g || e.target.closest('[data-close]')) g.close(); }); });
 
 // essay: reading progress, save, listen
@@ -87,12 +142,19 @@ var closeShares = function () { if (shares && !shares.hidden) { shares.hidden = 
 addEventListener('keydown', function (e) { if (e.key === 'Escape') closeShares(); });
 
 d.addEventListener('click', function (e) {
-	var t = e.target.closest('[data-open],[data-display],[data-shelf],[data-act],[data-say-share],[data-yt],a[href="#comments"]');
+	var t = e.target.closest('[data-follow],[data-open],[data-display],[data-shelf],[data-act],[data-say-share],[data-yt],a[href="#comments"]');
 	if (!e.target.closest('.shares,[data-act=share]')) closeShares();
 	if (!t) return;
-	if (t.dataset.open) {
+	if (t.dataset.follow) {
+		var f1 = t.dataset.follow, fl = get('idFollow', []), add = fl.indexOf(f1) < 0, p = get('idAlerts', null);
+		put('idFollow', add ? [f1].concat(fl).slice(0, 20) : fl.filter(function (s) { return s !== f1; }));
+		follows();
+		if (p) { if (add) { p.writers = true; put('idAlerts', p); form.elements.writers.checked = true; } resync(); }
+		else if (add && form) { form.elements.all.checked = false; form.elements.writers.checked = true; panel(); $('#alerts').showModal(); }
+	} else if (t.dataset.open) {
 		var g = d.getElementById(t.dataset.open);
 		if (g) g.showModal();
+		if (g && g.id === 'alerts') panel();
 	} else if (t.hasAttribute('data-display')) {
 		t.closest('dialog').close();
 		$('.idc-dp').click(); // the display menu (a snippet) opens beside this button

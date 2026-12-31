@@ -3,7 +3,7 @@
 defined( 'ABSPATH' ) || exit;
 
 function idc_fields() {
-	return array( 'id_dye', 'id_art', 'id_sentence', 'id_question', 'id_reply_to' );
+	return array( 'id_dye', 'id_art', 'id_sentence', 'id_question', 'id_reply_to', 'id_no_alert' );
 }
 /** Text as a reader sees it, so a copied sentence matches whatever the quotes and spaces look like. */
 function idc_flat( $s ) {
@@ -44,6 +44,7 @@ function idc_box( $post ) {
 	echo '<p id="idc-warn" role="alert" style="color:#b32d2e;font-weight:600"' . ( $warn ? '' : ' hidden' ) . '>This sentence is not in the essay word for word, so it will not be shown.</p>';
 	echo $label( 'id_question', 'The question this essay argues' ) . '<input type="text" id="id_question" name="id_question" style="width:100%" value="' . esc_attr( $get( 'id_question' ) ) . '"></p>';
 	echo $label( 'id_reply_to', 'This essay replies to' ) . $select( 'id_reply_to', $essays );
+	echo '<p><label><input type="checkbox" name="id_no_alert" value="1"' . checked( $get( 'id_no_alert' ), '1', false ) . '> No alert for this essay</label></p>';
 	?>
 <script>
 (function(){
