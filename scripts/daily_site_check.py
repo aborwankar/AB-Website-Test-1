@@ -31,9 +31,9 @@ SITES = {
     "dictummedia": {"disclaimer": False, "forms": ["/contact/"]},
     "ankurborwankar": {"disclaimer": False, "forms": []},
     # forms: none, because their forms send to the readers' service and would really be sent.
-    "indusdictum": {"disclaimer": False, "forms": []},
+    "indusdictum": {"disclaimer": False, "forms": [], "menu": False},
     # sample: browser checks open every other page but only the newest articles (there are about 1,700)
-    "dictumnews": {"disclaimer": False, "forms": [], "sample": 40},
+    "dictumnews": {"disclaimer": False, "forms": [], "sample": 40, "menu": False},
 }
 WIDTHS = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1440, 900)}
 UA = "Mozilla/5.0 (compatible; DailySiteCheck/1.0)"
@@ -344,7 +344,8 @@ def check(site, out):
         chromium = p.chromium.launch()
         ctx = step("disclaimer", check_disclaimer, chromium, base, bad) if SITES[site]["disclaimer"] else None
         ctx = ctx or chromium.new_context()
-        for device in ("phone", "desktop"):
+        # menu: False for the sites whose own themes have no menu of the kind this looks for
+        for device in ("phone", "desktop") if SITES[site].get("menu", True) else ():
             step(f"{device} menu", check_menu, ctx, device, base, bad)
         for path in SITES[site]["forms"]:
             step(f"form {path}", check_form, ctx, base + path, bad)
