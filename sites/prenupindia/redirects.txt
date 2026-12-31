@@ -131,3 +131,6 @@
 /blog/why-should-you-notarize-prenup-can-you-register-prenup-india/ /blog/why-should-you-notarize-prenup-india-can-you-register-prenuptial-agreement/ 301
 /blog/is-a-prenup-only-for-rich-people-wealthy-couples-debunking-the-myth /blog/is-prenup-only-for-rich-people-wealthy-couples-debunking-myth/ 301
 /blog/is-a-prenup-only-for-rich-people-wealthy-couples-debunking-the-myth/ /blog/is-prenup-only-for-rich-people-wealthy-couples-debunking-myth/ 301
+# Old slug reported as 404 in Search Console (31 Dec 2026)
+/blog/how-to-talk-to-your-partner-about-a-prenup-a-gentle-guide /blog/how-to-talk-to-your-partner-about-prenup-guide/ 301
+/blog/how-to-talk-to-your-partner-about-a-prenup-a-gentle-guide/ /blog/how-to-talk-to-your-partner-about-prenup-guide/ 301
