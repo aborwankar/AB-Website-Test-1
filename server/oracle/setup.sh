@@ -6,7 +6,7 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 # Every WordPress host the server serves (editing copies). Public sites are static and not served here.
-HOSTS=(wp.ankurborwankar.com wp.dictummedia.com wp.borwankarlaw.com wp.prenupindia.com mcb.dictummedia.com)
+HOSTS=(wp.ankurborwankar.com wp.dictummedia.com wp.borwankarlaw.com wp.prenupindia.com mcb.dictummedia.com wp.indusdictum.com wp.dictumnews.com)
 PHP=8.3
 export DEBIAN_FRONTEND=noninteractive
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
