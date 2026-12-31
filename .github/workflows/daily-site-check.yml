@@ -1,6 +1,6 @@
 name: Daily site check
 
-# Opens every page of the four public sites once a day and writes a small summary, status.json, to the branch
+# Opens every page of the six public sites once a day and writes a small summary, status.json, to the branch
 # site-check-status. The Tuesday health check reads only that file. A fault opens an issue (GitHub e-mails it);
 # the issue closes by itself when the site passes again. Nothing on the sites changes, and no form is really sent.
 on:
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: [borwankarlaw, prenupindia, dictummedia, ankurborwankar]
+        site: [borwankarlaw, prenupindia, dictummedia, ankurborwankar, indusdictum, dictumnews]
     steps:
       - uses: actions/checkout@v4
         with:
