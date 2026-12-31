@@ -154,7 +154,7 @@ add_action( 'admin_post_idr_do', function () {
 		delete_option( 'idr_alert_queue' ); // nothing published while off is sent later
 	}
 	if ( 'testalert' === ( $_POST['do'] ?? '' ) && idr_alerts_on() ) {
-		idr_call( '/wp/alert', array( 'id' => 'test-' . time(), 'title' => 'Test alert', 'body' => 'This is how a new essay will arrive.', 'url' => '/', 'topics' => array( 'all' ) ) );
+		idr_call( '/wp/alert', array( 'id' => 'test-' . time(), 'title' => 'Test alert', 'body' => 'This is how a new essay will arrive.', 'url' => '/', 'topics' => apply_filters( 'idr_test_topics', array( 'all' ) ) ) );
 	}
 	idr_tick();
 	wp_safe_redirect( admin_url( 'options-general.php?page=id-readers' ) );
