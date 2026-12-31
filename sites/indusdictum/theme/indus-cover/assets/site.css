@@ -155,7 +155,7 @@ figcaption,.wp-element-caption,.wp-caption-text{font-size:14px;color:var(--soft)
 .acts{justify-content:center;padding-bottom:48px}
 .ask ol{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .ask .big{margin:12px 0 18px}
-.talk{max-width:760px;margin:0 auto;padding:0 20px}.talk:empty{display:none}
+.talk{max-width:760px;margin:0 auto;padding:clamp(40px,5vw,64px) 20px 0}.talk:empty{display:none}
 /* comments, polls, forms (the readers' plugin) */
 .id-comments{border-block:5px double var(--acc);margin:40px 0;padding:16px 0}
 .id-comments summary{cursor:pointer;font-size:22px;color:var(--acc)}
