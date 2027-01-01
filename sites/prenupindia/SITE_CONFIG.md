@@ -44,6 +44,7 @@ Must stay on:
 - 9996 "PI Sign-Up Forms (replaces Google Forms) - By Claude"
 - 10139 "PI UCC Tracker List (states, approval, history) - By Claude"
 - 10140 "PI UCC Tracker Page (map, cards, FAQ, Google data) - By Claude"
+- 10184 "PI UCC Tracker Link on FAQ - By Claude"
 
 /ucc-tracker/ (page 10177) and its /map/ and /card/ pages must stay published: other sites frame them.
 
