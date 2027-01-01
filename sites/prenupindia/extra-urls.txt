@@ -7,3 +7,6 @@
 /wp-content/plugins/elementor/assets/js/chunks/background-video.min.js
 /wp-content/plugins/elementor/assets/js/chunks/section-stretched-section.min.js
 /wp-content/plugins/elementor/assets/js/chunks/text-editor.min.js
+# UCC tracker embeds: bare pages other sites frame, so the crawler never finds a link to them (1 Jan 2027).
+/ucc-tracker/map/
+/ucc-tracker/card/
