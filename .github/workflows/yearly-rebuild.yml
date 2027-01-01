@@ -1,27 +1,55 @@
 name: Yearly rebuild (copyright year)
 
-# Rebuilds prenupindia.com, dictummedia.com, borwankarlaw.com and ankurborwankar.com once a year so the footers' copyright year
-# ("Copyright © 2024 - [hfe_current_year] Prenup India", "Copyright © 2017 - [hfe_current_year] Dictum Media, Inc.",
-# "Copyright © 2017 - [hfe_current_year] Borwankar Law. All rights reserved.",
-# "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved.") moves to the new year.
-# The static site only changes on a rebuild, so this runs deploy.yml early on 1 January.
+# Rebuilds all seven sites (prenupindia, dictummedia, borwankarlaw, ankurborwankar, mcborwankar, indusdictum
+# and dictumnews) once a year so the footers' copyright year, [hfe_current_year] on most of them, moves to the
+# new year. The static sites only change on a rebuild, so this runs deploy.yml early in January.
+#
+# GitHub can start scheduled runs hours late or skip them (the single start on 1 January 2027 had not come
+# after six hours), so there are 12 starts over three days. The first one that works rebuilds the sites;
+# the later ones see that success and do nothing. A manual run always rebuilds.
 on:
   schedule:
-    # 00:15 UTC on 1 January = 05:45 IST (GitHub cron runs in UTC). Kept after midnight UTC so it
-    # runs after GitHub's monthly Actions usage reset; scheduled runs can start a few minutes late.
-    - cron: "15 0 1 1 *"
-  # Manual test: Actions tab > Yearly rebuild > Run workflow.
+    # 1 to 3 January at 00:23, 06:23, 12:23 and 18:23 UTC = 05:53, 11:53, 17:53 and 23:53 IST (GitHub cron
+    # runs in UTC). All after midnight UTC, and off the top of the hour, when GitHub is busiest.
+    - cron: "23 0,6,12,18 1-3 1 *"
+  # By hand: Actions tab > Yearly rebuild > Run workflow.
   workflow_dispatch:
 
 permissions:
   actions: write
   contents: read
 
+# Two late starts never overlap: the second waits, then sees the first one's success.
+concurrency:
+  group: yearly-rebuild
+  cancel-in-progress: false
+
 jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
-      - name: Run deploy.yml for prenupindia, dictummedia, borwankarlaw and ankurborwankar
+      # Scheduled starts only. If the look-up fails, rebuild: a second rebuild is harmless, a missed one is not.
+      - name: Check whether this year's rebuild already ran
+        id: guard
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          year=$(date -u +%Y)
+          if count=$(gh api "repos/${{ github.repository }}/actions/workflows/yearly-rebuild.yml/runs?branch=main&per_page=100" \
+            --jq "[.workflow_runs[] | select(.conclusion == \"success\" and (.created_at | startswith(\"$year-\")))] | length") \
+            && [[ "$count" =~ ^[0-9]+$ ]]; then
+            echo "Successful runs in $year so far: $count"
+            if [ "$count" -gt 0 ]; then
+              echo "already=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::warning::Could not look up earlier runs, so rebuilding"
+          fi
+
+      - name: Run deploy.yml for all seven sites
+        if: steps.guard.outputs.already != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
