@@ -42,6 +42,10 @@ Must stay on:
 - 9785 "PI FAQ Page (open in place, search, FAQPage data) - By Claude"
 - 9786 "PI FAQ Page Extras (popular, partner, next step, related) - By Claude"
 - 9996 "PI Sign-Up Forms (replaces Google Forms) - By Claude"
+- 10139 "PI UCC Tracker List (states, approval, history) - By Claude"
+- 10140 "PI UCC Tracker Page (map, cards, FAQ, Google data) - By Claude"
+
+/ucc-tracker/ (page 10177) and its /map/ and /card/ pages must stay published: other sites frame them.
 
 Never publish drafts 9536, 9541, 9545, 9555, 9558, 9565, 9740 or 9780.
 
