@@ -35,7 +35,7 @@ Oracle move: see `docs/HOSTING-NOTES.md`.
 - Footers are HFE templates (UAE > Header & Footer Builder), both with "Enable for Elementor Canvas" on: "Footer 1" (25609) on Entire Website except Contact; "Footer 1 - Contact Only" (37450) on Contact only.
 - Footer 1 = black "Connect With Ankur" strip + Footer Main (#FCF8FC) + bottom bar. The Contact copy has no strip because Contact keeps its own mid-page, above "Spoken At".
 - New pages and posts need no footer sections of their own.
-- Copyright: "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved." (en dash). `yearly-rebuild.yml` redeploys at 00:15 UTC on 1 January.
+- Copyright: "Copyright © 2017 - [hfe_current_year] Ankur Borwankar. All rights reserved." (en dash). `yearly-rebuild.yml` redeploys on 1 January from 05:53 IST, with retries until 3 January.
 
 ## Known issues
 - The /featured-articles/ archive shadows page 25528.

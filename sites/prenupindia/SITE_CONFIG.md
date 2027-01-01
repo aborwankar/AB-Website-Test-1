@@ -79,7 +79,7 @@ Never publish drafts 9536, 9541, 9545, 9555, 9558, 9565, 9740 or 9780.
 - Desktop menu (widget 4cb5b21): the dropdowns are drawn unseen at the first mouse movement (class `prep`), so the first opening does not stutter. Closed panels are `inert`, which keeps them out of keyboard use. Keep both when editing. Undo of the 27 Dec 2026 change: revision 10066.
 - The footer is one HFE template (UAE > Header & Footer Builder): Sitewide Footer (9870), which includes the package cards. The older footers (7890, 7884, 9450, 9504) are drafts.
 - New pages and posts need no footer sections of their own.
-- Copyright: "Copyright © 2024 - [hfe_current_year] Prenup India. All rights reserved." `yearly-rebuild.yml` redeploys at 00:05 IST every 1 January.
+- Copyright: "Copyright © 2024 - [hfe_current_year] Prenup India. All rights reserved." `yearly-rebuild.yml` redeploys every 1 January from 05:53 IST, with retries until 3 January.
 
 ## Known issues
 - Home hero "Create Prenup" button should scroll to `#prenup-scroll` (Prenup Packages section). Other `#` anchors may have broken in the migration; see earlier thread.
